@@ -21,7 +21,7 @@
 
 - Every agent step **emits an artifact** on completion and exits with one of a **fixed set of outcomes**, which drive DAG branching.
 - **Create-only.** Each agent creates its own artifacts; none overwrites another's. Avoids concurrent-write conflicts by construction.
-- **Artifact service is an HTTP authorization endpoint.** A pod requests access to a specific artifact with its HMAC token. The service validates the token for that run, artifact and requested permission before issuing a scoped Blob SAS URL. Invalid authorization must not produce a SAS URL.
+- **Artifact service is an HTTP authorization endpoint.** A pod requests access to a specific artifact with its projected ServiceAccount token ([ADR-017](./017-serviceaccount-caller-authentication.md); HMAC tokens until 2026-11-29). The service validates the token, the pod's run and step, and the requested permission for that artifact before issuing a scoped Blob SAS URL. Invalid authorization must not produce a SAS URL.
 - Pods use the SAS URL to upload/download directly to/from Azure Storage. Artifact bytes are never streamed through the artifact service. The service uses its workload identity to issue user delegation SAS URLs; pods need no cloud identity or storage account keys.
 - One PostgreSQL server for workflow service and Argo, separate databases and users.
 - **Argo gets a database** — used for its workflow archive and node status offloading ([archive](https://argo-workflows.readthedocs.io/en/release-4.1/workflow-archive/), [offloading](https://argo-workflows.readthedocs.io/en/latest/offloading-large-workflows/)). Revisit during the build whether Argo needs it from the start.

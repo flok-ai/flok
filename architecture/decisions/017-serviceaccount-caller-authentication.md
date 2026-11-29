@@ -1,6 +1,6 @@
 # ADR-017: Caller authentication for platform services — Kubernetes ServiceAccount tokens, one step record per pod
 
-- **Status:** Accepted — not built yet
+- **Status:** Accepted — built (cutover 2026-11-29, [flok#41](https://github.com/flok-ai/flok/issues/41))
 - **Date:** 2026-11-25
 - **Context:** How agent pods and trusted workflow steps authenticate to platform services, and how step records relate to pods. Supersedes [ADR-016](./016-hmac-caller-authentication.md).
 

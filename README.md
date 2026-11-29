@@ -24,7 +24,7 @@ Each component is built, versioned and deployed on its own.
 | [agent-images](https://github.com/flok-ai/agent-images) | `agent-base` image: goose, runtime entrypoint, credential and signing setup |
 | [github-broker](https://github.com/flok-ai/github-broker) | Just-in-time GitHub tokens, scoped to an agent's role and one repository |
 | [infrastructure](https://github.com/flok-ai/infrastructure) | Terraform for Azure: AKS, workload identities, Key Vault, storage, PostgreSQL |
-| [platform-services](https://github.com/flok-ai/platform-services) | Runs, HMAC step tokens and the artifact API |
+| [platform-services](https://github.com/flok-ai/platform-services) | Runs, pod authentication with ServiceAccount tokens, and the artifact API |
 | [workflows](https://github.com/flok-ai/workflows) | Argo workflow templates and agent recipes |
 
 > [!IMPORTANT]
@@ -34,11 +34,11 @@ Each component is built, versioned and deployed on its own.
 
 ## Project Status
 
-- **Design** — [ADR-001 – 016](./architecture/decisions/) accepted
+- **Design** — [ADR-001 – 017](./architecture/decisions/) accepted
 - **Dev container agent** — working: own GitHub account, GPG-signed commits, unattended runs after a confirmed read-back ([ADR-001](./architecture/decisions/001-dev-container-agent-identity.md))
 - **goose in a container** — working with `docker run`: issue in, PR out
 - **Cloud platform on AKS** — [cluster deployed](https://github.com/flok-ai/infrastructure), Argo Workflows installed, agent secrets from Key Vault through workload identity
-- **Platform services** — [deployed in the cluster](https://github.com/flok-ai/platform-services): create a run, HMAC step tokens, artifact API with SAS URLs, Entra authentication to PostgreSQL
+- **Platform services** — [deployed in the cluster](https://github.com/flok-ai/platform-services): create a run, pod authentication with ServiceAccount tokens (one credential per pod), artifact API with SAS URLs, Entra authentication to PostgreSQL
 - **Workflow** — [`foreman → planner → coder`](https://github.com/flok-ai/workflows) runs end to end with `argo submit` (or `make submit`): issue in, signed PR out
 - **GitHub token broker** — [in use by the workflow](https://github.com/flok-ai/github-broker): each agent pod gets a just-in-time GitHub token scoped to its role and one repository. PRs are opened by the GitHub App; commits stay signed by the agent. No shared GitHub token is in use.
 
@@ -52,6 +52,16 @@ Each component is built, versioned and deployed on its own.
 **Later:** reviewer step, webhook trigger, role images with skills baked in.
 
 ## What's New?
+
+### 2026-11-29
+
+**Changed**
+
+- **No shared credentials between pods.** Agent pods authenticate to platform services with their own Kubernetes ServiceAccount token, as they already do with the token broker, instead of HMAC step tokens. Every pod gets its own credential and its own step record, so a second coder pod in a fix round never reuses the first one's. The `foreman` step only registers the run; it no longer hands out secrets. See [ADR-017](./architecture/decisions/017-serviceaccount-caller-authentication.md) and the [credential flow](./architecture/reference/credential-flow.md).
+
+**Learned**
+
+- **Argo keeps Workflow labels as flat keys.** An expression reading the `workflow-template` label stayed unresolved, and the first run after the switch failed at `foreman`. The workflow type is now written into each template.
 
 ### 2026-11-20
 

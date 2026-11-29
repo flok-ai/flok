@@ -1,6 +1,6 @@
 # ADR-003: Platform services vs. agent pods — trust split
 
-- **Status:** Accepted — initial release built (2026-11-11); token broker not built
+- **Status:** Accepted — built: initial release (2026-11-11), token broker (2026-11-20), ServiceAccount caller authentication (2026-11-29)
 - **Date:** 2026-10-21 (decisions from 2026-10-10)
 - **Context:** Cloud tier (Level 2, K8s). See [ADR-002](./002-isolation-levels.md).
 
@@ -18,26 +18,21 @@
 | Trust | trusted | untrusted |
 | Cloud identity | workload identity → PostgreSQL (incl. Argo), Blob, Key Vault | **none**, except read access to the long-lived secrets the pod needs (below) |
 | GitHub | broker holds the App key | short-lived token from the broker ([ADR-012](./012-agent-identity-commits-vs-github-tokens.md)) |
-| Kubernetes | normal | no API access; projected ServiceAccount token, audience `token-broker`; planner and coder also carry the workload identity token (below) |
-| Platform services | — | HMAC token per run/task (below) |
+| Kubernetes | normal | no API access; projected ServiceAccount tokens, audiences `token-broker` and `platform-services`; planner and coder also carry the workload identity token (below) |
+| Platform services | — | projected ServiceAccount token, audience `platform-services` (below) |
 
 - **One `agents` namespace, one ServiceAccount per role.** ServiceAccount = role, pod = run.
 - Namespaces: `argo`, `platform` (workflow + artifact service), `github-broker`, `agents`. Namespaces stay free for tenancy (per team or client) later.
-- Agents request artifact access and report status **through platform services**. The artifact service validates the HMAC token for the specific run and artifact, then issues a scoped Blob SAS URL. Pods upload/download artifact bytes directly to/from Azure Storage; the artifact service does not stream them.
+- Agents request artifact access and report status **through platform services**. The artifact service validates the pod's token, finds its run and step, checks the permission for the specific artifact, then issues a scoped Blob SAS URL. Pods upload/download artifact bytes directly to/from Azure Storage; the artifact service does not stream them.
 - `automountServiceAccountToken: false` on agent pods; only the Argo controller may create pods in `agents`.
 
 Detail: [token-broker.md](../reference/token-broker.md).
 
-### Agent → platform services: HMAC tokens
+### Agent → platform services: ServiceAccount tokens
 
-Agents authenticate to the artifact service (and other platform services) with **HMAC tokens**, design borrowed from [Tally Split](https://tallysplit.ai.julie.io/):
+Agents authenticate to platform services with a **projected Kubernetes ServiceAccount token**, audience `platform-services`, validated with TokenReview as the broker does. The role comes from the ServiceAccount, the run from the pod's Workflow owner reference, and each pod gets its own step record. Detail: [ADR-017](./017-serviceaccount-caller-authentication.md), which supersedes the HMAC tokens of [ADR-016](./016-hmac-caller-authentication.md).
 
-- Token binds: workflow run UUID, timestamp, resource type + ID, scoped permissions.
-- Request carries the token plus run UUID and task ID.
-- Service verifies by looking up the run, checking expiry against run creation, checking allowed task IDs, and **recomputing** the token from stored values.
-- HMAC key stays server-side; the pod holds the HMAC token and any artifact SAS URLs issued after validation.
-
-Separate from the Kubernetes token, which is audience `token-broker` only.
+Separate from the broker's token, which is audience `token-broker` only.
 
 <a id="exception-workload-identity-for-the-commit-signing-key"></a>
 
@@ -47,22 +42,22 @@ Added 2026-11-05 for the commit-signing key, generalized 2026-11-07. Granular, s
 
 Agent pods read the long-lived secrets they need directly from Key Vault. The Key Vault CSI driver mounts them using a workload identity per role.
 
-- **Only secrets the pod needs anyway**, for example the AI gateway key, the GitHub PAT (temporary, until the broker) and the commit-signing key.
+- **Only secrets the pod needs anyway**, for example the AI gateway key and the commit-signing key.
 - **One managed identity per role**, federated only to that role's ServiceAccount.
 - **One `Key Vault Secrets User` grant per secret**, at secret scope. No vault-scope grants, no other roles.
 - **IMDS stays blocked** in `agents`, unchanged.
 
 | Role | Secrets (initial release) |
 |---|---|
-| planner | AI gateway key, GitHub PAT |
-| coder | AI gateway key, GitHub PAT, commit-signing key |
+| planner | AI gateway key |
+| coder | AI gateway key, commit-signing key |
 
 - **Why acceptable:** every delivery option places the secret in the pod. An identity that can read only those secrets adds no capability; a leaked workload identity token reaches only what the pod already holds.
 - **Why not copies in Kubernetes Secrets:** manual or per-run copies in etcd, rotated by hand. The CSI mount reads the current value.
 - **Why not the CSI add-on identity:** AKS attaches it to every node pool, and IMDS is blocked only in `agents`. Trusted pods in other namespaces could read the secrets.
-- **Per-run credentials are different.** HMAC tokens exist only once a run is created, so a trusted step delivers them, not workload identity ([ADR-016](./016-hmac-caller-authentication.md)).
+- **Per-run credentials need no delivery.** Platform services and the broker identify each pod by its projected ServiceAccount token, so no per-run secret is created or mounted ([ADR-017](./017-serviceaccount-caller-authentication.md)).
 
-Accepted: the planner holds the PAT because `gh` requires authentication even for public repositories. The PAT is not role-scoped, so the planner could push; branch rulesets still require a PR and signed commits on `main`. The token broker replaces the PAT with per-role tokens.
+GitHub access no longer needs a long-lived secret: the broker issues per-role tokens. The shared PAT the initial release used was retired on 2026-11-20.
 
 ### Target design
 
@@ -73,9 +68,9 @@ As above.
 Built for the initial release (2026-11-11). See the [credential flow](../reference/credential-flow.md).
 
 - `agents` namespace, one ServiceAccount per role; planner and coder run as separate pods.
-- Agent → platform services: HMAC step tokens, delivered by the trusted `foreman` step ([ADR-016](./016-hmac-caller-authentication.md)).
-- Long-lived secrets by workload identity and CSI, one secret-scoped grant each: planner reads the AI gateway key and PAT; coder also the GPG key.
-- **Not built:** the token broker. A temporary PAT, shared by planner and coder, stands in for per-pod GitHub tokens.
+- Agent → platform services: projected ServiceAccount tokens, one step record per pod ([ADR-017](./017-serviceaccount-caller-authentication.md), built 2026-11-29). HMAC step tokens ([ADR-016](./016-hmac-caller-authentication.md)) were used until then.
+- Long-lived secrets by workload identity and CSI, one secret-scoped grant each: planner reads the AI gateway key; coder also the GPG key.
+- GitHub tokens per pod from the [token broker](../reference/token-broker.md) (2026-11-20), replacing the temporary shared PAT.
 
 ## Alternatives considered
 
@@ -102,11 +97,11 @@ Built for the initial release (2026-11-11). See the [credential flow](../referen
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-11-29 | Agent → platform services: ServiceAccount tokens replace HMAC step tokens | [ADR-017](./017-serviceaccount-caller-authentication.md): no credential reuse between pods, one step record per pod; `foreman` no longer delivers per-run Secrets. Planner and coder no longer hold a PAT (broker since 2026-11-20). |
 | 2026-11-07 | Generalize the exception: planner and coder read the long-lived secrets they need (AI gateway key, PAT, signing key) through workload identity, one secret-scoped grant each | Same reasoning as the signing key: the secret is in the pod regardless. Simpler than copying values into Kubernetes Secrets. Granular grants in infrastructure code instead of blanket denial. |
 | 2026-11-05 | Committing roles get a workload identity that can read only the signing key | Signing grants no access; the key is in the pod regardless. The CSI add-on identity would expose the key to every node pool. |
 | 2026-10-24 | Secret mounts do not inherently require namespaces per role | Access depends on API permissions and control of pod creation/mounts, not on the mere presence of Secrets in a shared namespace. |
 
 ## Open
 
-- **HMAC token delivery** into the agent pod: a trusted `foreman` step creates the run and writes one Kubernetes Secret per step, owned by the Workflow ([infrastructure#19](https://github.com/flok-ai/infrastructure/issues/19)). Argo parameters carry no tokens. Designed, not built.
 - **Unverified:** default ServiceAccount token lifetime on AKS may be extended for compatibility. Not relied on — automount off, dedicated projected token.

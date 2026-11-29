@@ -21,10 +21,10 @@ One workflow run, from issue to pull request. The POC runs on Azure (AKS); the d
 4. The agent requests a scoped GitHub token from the broker.
 5. The agent calls models through the AI gateway.
 6. The agent pushes commits and comments on GitHub.
-7. The agent reports status to the workflow service. For artifact access, it calls the artifact service with an HMAC token; after validating the run, artifact and permission, the service returns a Blob SAS URL. The agent transfers artifact bytes directly to/from Azure Storage.
+7. The agent reports status to the workflow service. For artifact access, it calls the artifact service with its projected ServiceAccount token; after validating the pod, run, artifact and permission, the service returns a Blob SAS URL. The agent transfers artifact bytes directly to/from Azure Storage.
 
 > [!NOTE]
-> **Initial release (2026-11-11).** The human starts a run with `argo submit` instead of a webhook. A trusted `foreman` step creates the run in platform services and hands each agent its HMAC step token; a temporary PAT stands in for the token broker. Planner and coder run once each, no review loop. See the [credential flow](./reference/credential-flow.md).
+> **Initial release (2026-11-11).** The human starts a run with `argo submit` instead of a webhook. A trusted `foreman` step creates the run in platform services; each agent pod then authenticates with its own ServiceAccount token ([ADR-017](./decisions/017-serviceaccount-caller-authentication.md), since 2026-11-29) and gets its GitHub token from the broker (since 2026-11-20). Planner and coder run once each, no review loop. See the [credential flow](./reference/credential-flow.md).
 
 Steps 3–7 repeat for each agent in the loop. Decisions: [ADR-003](./decisions/003-platform-services-vs-agent-pods.md), [ADR-004](./decisions/004-orchestration-argo-workflows.md), [ADR-005](./decisions/005-state-and-artifacts.md).
 
@@ -32,7 +32,7 @@ Steps 3–7 repeat for each agent in the loop. Decisions: [ADR-003](./decisions/
 
 - **Workflow service** owns runs, retries, start times and per-task cost in PostgreSQL — the system of record.
 - **Argo** holds minimal execution state, well under etcd's 1 MB object limit.
-- **Artifact service** authorizes handoffs between steps — summaries, notes, logs, screenshots — by validating HMAC tokens and issuing scoped Blob SAS URLs. Artifact bytes transfer directly between pods and object storage, never through the service. Create-only: each agent creates its own artifacts, none overwrites another's.
+- **Artifact service** authorizes handoffs between steps — summaries, notes, logs, screenshots — by validating the pod's ServiceAccount token and issuing scoped Blob SAS URLs. Artifact bytes transfer directly between pods and object storage, never through the service. Create-only: each agent creates its own artifacts, none overwrites another's.
 - Intermediate working state never lands in GitHub.
 
 ### Model per step
@@ -50,7 +50,7 @@ Same Kubernetes identity, two exchanges. Every token expires. Pods never name th
 
 ![Short-lived credentials: Kubernetes issues tokens to platform services and agent pods; platform services exchange theirs with the cloud identity provider, agent pods get a scoped token from the GitHub token broker](../images/credentials.svg)
 
-When agents call the platform services — for status and artifact authorization — they use **HMAC tokens** scoped to their workflow run, resource and permissions, design borrowed from [Tally Split](https://tallysplit.ai.julie.io/).
+When agents call the platform services — for status and artifact authorization — they present a **projected Kubernetes ServiceAccount token** (audience `platform-services`). Platform services validate it with TokenReview, take the role from the ServiceAccount and the run from the pod's Workflow, and give each pod its own step record ([ADR-017](./decisions/017-serviceaccount-caller-authentication.md)). The first release used HMAC tokens ([ADR-016](./decisions/016-hmac-caller-authentication.md)).
 
 ### GitHub access per agent role
 
@@ -92,7 +92,7 @@ The full reasoning lives in the [ADRs](./decisions/). In short — decided for t
 | Decision | ADR |
 |---|---|
 | Argo Workflows, one pod per agent step, no nesting | [004](./decisions/004-orchestration-argo-workflows.md) |
-| Agent pods: no cloud identity[^agent-secrets]; HMAC tokens to platform services; one `agents` namespace, ServiceAccount per role | [003](./decisions/003-platform-services-vs-agent-pods.md) |
+| Agent pods: no cloud identity[^agent-secrets]; ServiceAccount tokens to platform services; one `agents` namespace, ServiceAccount per role | [003](./decisions/003-platform-services-vs-agent-pods.md), [017](./decisions/017-serviceaccount-caller-authentication.md) |
 | GitHub token broker instead of tokens in a cloud vault | [003](./decisions/003-platform-services-vs-agent-pods.md), [012](./decisions/012-agent-identity-commits-vs-github-tokens.md) |
 | Workflow service is the system of record; webhook goes straight to it | [004](./decisions/004-orchestration-argo-workflows.md), [005](./decisions/005-state-and-artifacts.md) |
 | One PostgreSQL server, separate databases; Argo via workload identity | [005](./decisions/005-state-and-artifacts.md) |
