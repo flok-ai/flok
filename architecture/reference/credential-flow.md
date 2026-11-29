@@ -1,11 +1,12 @@
 # Credential flow — one run, end to end
 
-Who creates each credential, where it lives, and which pod may hold it, for one run of the initial release: `argo submit` → `foreman` → planner → coder → pull request. Built and run on AKS on 2026-11-11.
+Who creates each credential, where it lives, and which pod may hold it, for one run of the initial-release workflow: `argo submit` → `foreman` → planner → coder → pull request. Current since the [ADR-017](../decisions/017-serviceaccount-caller-authentication.md) cutover on 2026-11-29.
 
+- **No shared credentials between pods.** Every pod proves who it is with its own projected Kubernetes ServiceAccount token: audience `platform-services` for platform services ([ADR-017](../decisions/017-serviceaccount-caller-authentication.md)), audience `token-broker` for the [GitHub token broker](./token-broker.md). Neither service accepts the other's token.
+- **Only the trusted `foreman` step can create runs.** Platform services accept run creation only from the `foreman` ServiceAccount, and agent calls only from pods whose Workflow already has a run.
 - **Agents get long-lived secrets only by mount.** Key Vault values arrive through the CSI driver under the pod's own workload identity, one secret-scoped grant each ([ADR-003](../decisions/003-platform-services-vs-agent-pods.md#workload-identity-for-long-lived-secrets)).
-- **Only the trusted `foreman` step can create runs.** Agent pods never see the admin token. They get one HMAC step token each, delivered as a Kubernetes Secret ([ADR-016](../decisions/016-hmac-caller-authentication.md)).
-- **Artifact bytes go directly to Blob Storage** with short-lived, one-blob SAS URLs. Platform services signs them with a user delegation key and never holds a storage account key ([ADR-015](../decisions/015-sas-signing-and-local-identity.md)).
-- **Credentials reach the `main` container only.** Argo's helper containers (`init`, `wait`) get neither the workload identity token nor the mounted secrets.
+- **Artifact bytes go directly to Blob Storage** with short-lived, one-blob SAS URLs. Platform services sign them with a user delegation key and never hold a storage account key ([ADR-015](../decisions/015-sas-signing-and-local-identity.md)).
+- **Credentials reach the `main` container only.** Argo's helper containers (`init`, `wait`) get neither the workload identity token, the projected tokens nor the mounted secrets.
 
 ## Sequence
 
@@ -16,9 +17,10 @@ sequenceDiagram
     participant H as 👤 Laptop
   end
   box rgb(243,244,246) Trusted platform
-    participant K as ☸️ Kubernetes (Argo, kubelet, CSI)
+    participant K as ☸️ Kubernetes (Argo, kubelet, CSI, API)
     participant F as ⚙️ foreman step
     participant S as Platform services
+    participant T as 🎟️ Token broker
   end
   box rgb(244,252,232) agents namespace (untrusted)
     participant P as 🪿 Planner
@@ -34,21 +36,24 @@ sequenceDiagram
   rect rgb(232,241,253)
     Note over H,F: Start a run
     H->>K: argo submit (repository, issue) with own kube login
-    K->>V: CSI as foreman-mi: read admin token
-    K->>F: mount admin token, project K8s API token (main container only)
-    F->>S: POST /api/runs, Bearer admin token
-    Note over S: create run, planner step, coder step<br/>sign one HMAC token per step<br/>HMAC key never leaves
-    S-->>F: runId, per step: stepId + token (15 min from run creation)
-    F->>K: create Secrets hmac-WORKFLOW-planner and -coder, owned by the Workflow
+    K->>F: project token, audience platform-services (main container only)
+    F->>S: POST /api/runs, Bearer projected token<br/>workflow type, repository, issue, models
+    S->>K: TokenReview, get pod: ServiceAccount foreman, Workflow UID from owner reference
+    Note over S: create the run, keyed by Workflow UID
+    S-->>F: runId (no credentials)
   end
 
   rect rgb(244,252,232)
     Note over P,L: Planner pod
-    K->>V: CSI as planner-mi: read AI gateway key, PAT
-    K->>P: mount own HMAC Secret, AI gateway key, PAT
-    P->>G: read issue, clone (PAT)
+    K->>V: CSI as planner-mi: read AI gateway key
+    K->>P: mount AI gateway key, project tokens (platform-services, token-broker)
+    P->>T: exchange token-broker token
+    T->>K: TokenReview, get pod: ServiceAccount planner, flok-ai.com/repo annotation
+    T-->>P: GitHub App token: contents read, issues read, one repository
+    P->>G: read issue, clone (App token)
     P->>L: model calls (AI gateway key)
-    P->>S: POST /api/artifacts, HMAC token + run and step IDs
+    P->>S: POST /api/artifacts, Bearer platform-services token
+    S->>K: TokenReview, get pod: run by Workflow UID, step record by node ID (created on first call)
     S->>B: get user delegation key (own workload identity)
     S-->>P: write SAS: one blob, 5 min
     P->>B: PUT plan (SAS)
@@ -57,59 +62,62 @@ sequenceDiagram
 
   rect rgb(244,252,232)
     Note over C,L: Coder pod
-    K->>V: CSI as coder-mi: read AI gateway key, PAT, GPG key
-    K->>C: mount own HMAC Secret, AI gateway key, PAT, GPG key
-    C->>S: list artifacts, GET /api/artifacts/ID/sas (HMAC token)
+    K->>V: CSI as coder-mi: read AI gateway key, GPG key
+    K->>C: mount AI gateway key, GPG key, project tokens
+    C->>T: exchange token-broker token
+    T-->>C: GitHub App token: contents write, pull requests write, issues read, one repository
+    C->>S: list artifacts, GET /api/artifacts/ID/sas (Bearer platform-services token)
     S-->>C: read SAS: one blob, 5 min
     C->>B: GET plan (SAS), check size and sha256
     C->>L: model calls (AI gateway key)
-    Note over C: sign commits locally (GPG)
-    C->>G: push agent/ branch, gh pr create (PAT)
+    Note over C: sign commits locally (GPG, as julieio-goose)
+    C->>G: push agent/ branch, gh pr create (App token, as flok-ai[bot])
   end
 
   rect rgb(232,241,253)
     Note over H,G: Review and cleanup
     H->>G: review and merge (own identity)
-    K->>K: 1 hour after completion: TTL deletes the Workflow, garbage collection deletes its pods and HMAC Secrets
+    K->>K: 1 hour after completion: TTL deletes the Workflow, garbage collection deletes its pods
   end
 ```
 
-Platform services' own access, not shown above: it reads the admin token and the HMAC key through CSI (`platform-services-secrets`), and exchanges its workload identity for Entra tokens to PostgreSQL and Blob Storage.
+Platform services' own access, not shown above: TokenReview (cluster-wide) and `pods: get` in `agents`, the same pair as the broker; its workload identity is exchanged for Entra tokens to PostgreSQL and Blob Storage. It mounts no Key Vault secrets.
 
 ## Credentials
 
 | Credential | Created by | Stored in | Held by | Scope | Lifetime |
 |---|---|---|---|---|---|
-| Admin token | Human | Key Vault, mounted by CSI | Platform services; `foreman` | Create runs | Static |
-| HMAC signing key | Human | Key Vault, mounted by CSI | Platform services only | Signs every step token | Static |
-| HMAC step token | Platform services | Kubernetes Secret per step, written by `foreman`, owned by the Workflow | One agent pod | One run, one step, its role's actions | 15 minutes from run creation |
+| Projected token, audience `platform-services` | Kubernetes | Pod, `main` container | `foreman`, planner, coder | Identifies one pod (ServiceAccount, pod UID) to platform services; role from the ServiceAccount | 10 minutes, refreshed by the kubelet |
+| Projected token, audience `token-broker` | Kubernetes | Pod, `main` container | Planner, coder | Identifies one pod to the broker | 10 minutes, refreshed by the kubelet |
+| GitHub App installation token | Token broker | Agent pod memory | One agent pod | Its role's permissions on one allowlisted repository | 1 hour (GitHub) |
+| GitHub App private key | Human | Key Vault, mounted by CSI | Token broker only | Mints installation tokens | Until rotated |
 | Upload / download SAS | Platform services | Nowhere: response only | One agent pod | One blob, write or read | 5 minutes |
 | AI gateway key | Human | Key Vault, mounted by CSI | Planner, coder | Model calls | Static |
-| GitHub PAT (temporary) | Human, for `@julieio-goose` | Key Vault, mounted by CSI | Planner, coder | Repository access of `@julieio-goose` | PAT expiry |
 | GPG private key | Human | Key Vault, mounted by CSI | Coder only | Signs commits as `@julieio-goose` | Key expiry |
-| Workload identity token | Kubernetes, projected | Pod | Planner, coder, `foreman`, platform services | Exchanged for its own managed identity's grants only | Auto-rotated |
-| `foreman` Kubernetes API token | Kubernetes, projected | `foreman` main container | `foreman` | `secrets: create` in `agents` | 10 minutes |
+| Workload identity token | Kubernetes, projected | Pod | Planner, coder, platform services, broker | Exchanged for its own managed identity's grants only | Auto-rotated |
 | Argo executor token | Human, once | Kubernetes Secret | Argo's `init` and `wait` containers | Report step results | Static |
 | Human Azure and kube login | Human | Laptop | Human | Cluster admin | Session |
 
+Retired on 2026-11-29: the HMAC signing key, the per-step HMAC tokens and the platform-services admin token ([ADR-016](../decisions/016-hmac-caller-authentication.md), superseded). Their Key Vault secrets and `foreman`'s Key Vault access are removed in [infrastructure#54](https://github.com/flok-ai/infrastructure/issues/54). The shared GitHub PAT was retired on 2026-11-20.
+
 ## Isolation inside a pod
 
-- **Workload identity token:** the pod annotation `azure.workload.identity/skip-containers: init;wait` keeps it out of Argo's helper containers.
-- **Mounted secrets:** Argo copies every `main` volume mount into its `wait` container under `/mainctrfs`. A `podSpecPatch` in each template deletes the credential copies.
-- **Kubernetes API:** agent pods get no API token. `automountServiceAccountToken` is off; only `foreman` gets a projected token, and only in `main`.
-- **Between roles:** each pod mounts only its own HMAC Secret and its own CSI class. The planner can't read the GPG key or the coder's token.
+- **Workload identity token:** the pod annotation `azure.workload.identity/skip-containers: init;wait` keeps it out of Argo's helper containers. `foreman` has no workload identity.
+- **Mounted secrets and projected tokens:** Argo copies every `main` volume mount into its `wait` container under `/mainctrfs`. A `podSpecPatch` in each template deletes the credential copies.
+- **Kubernetes API:** no pod in the run gets a Kubernetes API token. `automountServiceAccountToken` is off; the projected tokens carry audiences that only platform services and the broker accept.
+- **Between roles:** each pod mounts only its own CSI class. The planner can't read the GPG key; its GitHub token can't push.
+- **Between pods of one role:** each pod has its own token and its own step record, so a second coder pod never reuses the first one's credential.
 
 ## Accepted trade-offs
 
-- **The model can read every credential in its pod**: the HMAC step token, the PAT and the AI gateway key. Recipes tell it never to print them; that is guidance, not enforcement. Hiding the HMAC token alone would protect little, since the PAT is far stronger.
-- **The PAT is not role-scoped.** The planner could push too. Rulesets still require a PR and signed commits on `main`.
+- **The model can read every credential in its pod**: the projected tokens, the GitHub App token and the AI gateway key. Recipes tell it never to print them; that is guidance, not enforcement. The projected tokens are useful only to platform services and the broker, and only while the pod exists.
+- **Whoever submits a Workflow chooses its parameters** (repository, image registry, entrypoint). Accepted while only allowlisted repositories without outside triggers are used ([ADR-017](../decisions/017-serviceaccount-caller-authentication.md#accepted-trade-offs)).
 - **SAS URLs and model output reach the step logs.** Logs stay in the cluster and disappear with the Workflow TTL.
 
 ## Target design
 
-| Initial release | Target |
+| Today | Target |
 |---|---|
-| Temporary PAT in Key Vault | Per-pod GitHub App token from the [token broker](./token-broker.md), downscoped to the role and one repository |
-| HMAC step tokens, delivered by `foreman` | Kubernetes ServiceAccount authentication ([ADR-016](../decisions/016-hmac-caller-authentication.md)) |
 | `argo submit` by the human | GitHub webhook to the workflow service |
 | One GPG key for `@julieio-goose` | One key per role ([ADR-014](../decisions/014-commit-signing.md)) |
+| Argo templates and parameters chosen by the submitter | Declarative repository configuration; flok sets every Argo field ([flok#39](https://github.com/flok-ai/flok/issues/39)) |
