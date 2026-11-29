@@ -23,7 +23,7 @@ The requirement is **no credential reuse**, not a separate identity per attempt:
 - **Verification:** TokenReview (authenticated, audience) → namespace and ServiceAccount from the username, pod name and UID from the bound-pod claims → look up the pod and check UID and ServiceAccount, as the broker does.
 - **Role:** the pod's ServiceAccount. Permissions stay role-based.
 - **Run:** found from the pod's owner reference, the Workflow UID. **No run → reject.** Agent pods never create runs.
-- **Step record per pod:** created on the pod's **first authenticated call**, keyed by run and Argo node ID. Retries and loop iterations get their own records because Argo gives every pod its own node. The workflow's exit handler reports on the same key, so pods that fail before calling platform services also appear.
+- **Step record per pod:** created on the pod's **first authenticated call**, keyed by run and **Argo node ID** (the pod's `workflows.argoproj.io/node-id` annotation, for example `initial-release-swlnk-206691202`). Retries and loop iterations get their own records because Argo gives every pod its own node. The node ID is chosen over the pod UID for its meaning when debugging; the pod UID is still checked during verification but isn't the key. The workflow's exit handler reports on the same key, so pods that fail before calling platform services also appear.
 - **`foreman` stays the first step of every workflow.** It authenticates with its own ServiceAccount token, and `foreman` is the only role that may create runs. It registers the run with its **workflow type, repository, issue and per-step models**. The workflow type comes from the Workflow's `workflows.argoproj.io/workflow-template` label, which the Argo controller sets from `spec.workflowTemplateRef` and which a submitter can't override.
 - **Policy per workflow type:** platform services decide which roles may take part in a run of that type and which artifacts each role reads and produces. New workflow types are policy entries, not new authentication code.
 - **Artifacts per record:** artifacts are unique per producing record and name, so each pod has its own `transcript` without a schema change.
@@ -60,6 +60,7 @@ The requirement is **no credential reuse**, not a separate identity per attempt:
 
 - **No callers outside the cluster.** Local development and tests use a mock token validator, as the broker's tests do. The requirement for cluster-free callers still exists and is deferred, not removed.
 - Platform services depend on the Kubernetes API for every request (TokenReview and pod lookup), and gain read access to pods in `agents`, in addition to their Blob and database access.
+- **The record key can be set by a template author.** Argo copies a template's `metadata.annotations` over its own `node-id` annotation, so a WorkflowTemplate could give two pods the same node ID. The key is used only for reporting and attribution (records, transcripts, usage, exit-handler reports), never for authentication, role or run: a faked node ID can mislabel or merge records but grants no access. Accepted because templates are written by the human developer today and repositories won't see Argo templates once they're abstracted away ([flok#39](https://github.com/flok-ai/flok/issues/39)).
 - Whoever submits a Workflow still chooses its template, parameters and `entrypoint`. Accepted while only allowlisted repositories without outside triggers are used; the declarative repository configuration ([flok#39](https://github.com/flok-ai/flok/issues/39)) removes Argo from the submitter's view.
 
 ## Open
@@ -71,9 +72,9 @@ The requirement is **no credential reuse**, not a separate identity per attempt:
 
 ## Verification
 
-To do, on the next run, before implementation relies on it (Argo v4.1.6, while the Workflow still exists):
+2026-11-29, human-run on run `initial-release-swlnk` (Argo v4.1.6, while running), plus Argo source at tag `v4.1.6`:
 
-- The Workflow carries `workflows.argoproj.io/workflow-template` with the template name. Confirmed in the Argo source (`setWfTemplateLabel` in `workflow/controller/operator.go` at tag `v4.1.6`); not yet observed in the cluster.
-- Agent pods have an owner reference to the Workflow with its UID.
-- Agent pods carry a per-pod node ID annotation, and a retried pod gets a new one.
-- Which of these a template author can override.
+- The Workflow carries `workflows.argoproj.io/workflow-template: initial-release`. Set by the controller from `spec.workflowTemplateRef` (`setWfTemplateLabel`, `workflow/controller/operator.go`); a submitter can't override it.
+- Every pod (`foreman`, `planner`, `coder`) has an owner reference to the Workflow with the Workflow's UID. Template metadata carries only labels and annotations and `podSpecPatch` patches only the spec, so the owner reference can't be overridden.
+- Every pod has a unique `workflows.argoproj.io/node-id` annotation (for example `initial-release-swlnk-206691202`) and `node-name` (`initial-release-swlnk[2].coder`), and the label `workflows.argoproj.io/workflow`. The controller sets them, then copies the template's `metadata` over them (`workflow/controller/workflowpod.go`, lines 475–489 and 577), so **a template author can override them**; see Accepted trade-offs.
+- Not observed: a retried pod's node ID (no `retryStrategy` in the templates). Argo gives every retry its own node.
