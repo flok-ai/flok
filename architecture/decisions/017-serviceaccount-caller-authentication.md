@@ -23,7 +23,7 @@ The requirement is **no credential reuse**, not a separate identity per attempt:
 - **Verification:** TokenReview (authenticated, audience) → namespace and ServiceAccount from the username, pod name and UID from the bound-pod claims → look up the pod and check UID and ServiceAccount, as the broker does.
 - **Role:** the pod's ServiceAccount. Permissions stay role-based.
 - **Run:** found from the pod's owner reference, the Workflow UID. **No run → reject.** Agent pods never create runs.
-- **Step record per pod:** created on the pod's **first authenticated call**, keyed by run and **Argo node ID** (the pod's `workflows.argoproj.io/node-id` annotation, for example `initial-release-swlnk-206691202`). Retries and loop iterations get their own records because Argo gives every pod its own node. The node ID is chosen over the pod UID for its meaning when debugging; the pod UID is still checked during verification but isn't the key. The workflow's exit handler reports on the same key, so pods that fail before calling platform services also appear.
+- **Step record per pod:** created on the pod's **first authenticated call**, keyed by run and **Argo node ID** (the pod's `workflows.argoproj.io/node-id` annotation, for example `initial-release-swlnk-206691202`). Retries and loop iterations get their own records because Argo gives every pod its own node. The node ID is chosen over the pod UID for its meaning when debugging; the pod UID is still checked during verification but isn't the key. Pods that fail before calling platform services get no step record. They appear only in the run's failure list from the exit handler, because Argo's `{{workflow.failures}}` carries no node ID.
 - **`foreman` stays the first step of every workflow.** It authenticates with its own ServiceAccount token, and `foreman` is the only role that may create runs. It registers the run with its **workflow type, repository, issue and per-step models**. The workflow type is a literal argument to the foreman step in each WorkflowTemplate, not a Workflow parameter, so a submitter can't change it. (Reading the controller-set `workflows.argoproj.io/workflow-template` label was the first choice, but Argo keeps Workflow labels as flat keys and the expression reading it stayed unresolved; see Verification.)
 - **Policy per workflow type:** platform services decide which roles may take part in a run of that type and which artifacts each role reads and produces. New workflow types are policy entries, not new authentication code.
 - **Artifacts per record:** artifacts are unique per producing record and name, so each pod has its own `transcript` without a schema change.
@@ -66,9 +66,10 @@ The requirement is **no credential reuse**, not a separate identity per attempt:
 ## Open
 
 - Artifact bindings when one run produces several versions of an artifact (which `plan` or which coder output does attempt 2 read).
-- Who reports the PR URL and per-step durations: the exit handler, the step's own reports, or both.
 - Whether the broker should also require an existing run, so a Workflow submitted with an `entrypoint` that skips `foreman` gets no GitHub token.
 - Callers outside the cluster, when needed again.
+
+**Resolved 2026-11-30:** each step reports its own start and finish times, exit code and token usage ([workflows#21](https://github.com/flok-ai/workflows/issues/21)). The exit handler reports the run's status, duration, PR URL and Argo's failure list ([workflows#22](https://github.com/flok-ai/workflows/issues/22)). Both were verified on the cluster.
 
 ## Verification
 
