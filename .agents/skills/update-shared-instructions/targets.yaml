@@ -1,9 +1,0 @@
-# Repositories that receive .agents/shared/*.md (update-shared-instructions).
-# Add a repository here to include it in a sync. This list is separate from the
-# Components table in README.md, which only documents the components.
-- flok-ai/agent-images
-- flok-ai/github-broker
-- flok-ai/infrastructure
-- flok-ai/platform-services
-- flok-ai/workflows
-- flok-ai/flok-ai.github.io # project site, not a component; its first sync is an initial migration
