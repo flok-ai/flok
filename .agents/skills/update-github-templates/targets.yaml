@@ -1,0 +1,8 @@
+# Repositories that receive the issue and pull request templates (update-github-templates).
+# Add a repository here to include it in a sync. This list is separate from the
+# Components table in README.md, which only documents the components.
+- flok-ai/agent-images
+- flok-ai/github-broker
+- flok-ai/infrastructure
+- flok-ai/platform-services
+- flok-ai/workflows
