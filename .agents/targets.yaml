@@ -1,0 +1,10 @@
+# Repositories that the sync skills (update-shared-instructions and
+# update-github-templates) distribute to. Add a repository here to include it.
+# This list is separate from the Components table in README.md, which only
+# documents the components.
+- flok-ai/agent-images
+- flok-ai/github-broker
+- flok-ai/infrastructure
+- flok-ai/platform-services
+- flok-ai/workflows
+- flok-ai/flok-ai.github.io # project site, not a component; bootstrap it before the first sync
