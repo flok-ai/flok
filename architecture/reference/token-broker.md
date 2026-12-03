@@ -1,9 +1,9 @@
 # Token broker — just-in-time GitHub credentials for agent pods
 
 > [!NOTE]
-> Design draft, 2026-10-10. Not built. Captured from a design session so it survives context loss. See [identity](./identity.md) and [02 · Architecture](../02-architecture.md).
+> **Built:** verified in the cluster on 2026-11-18, in use by every agent pod since 2026-11-20. Designed 2026-10-10. See [identity](./identity.md) and [02 · Architecture](../02-architecture.md).
 >
-> This page describes the **target design**. The first build is a smaller MVP; where the two differ, see [Initial release](#initial-release).
+> This page describes the **target design**. The build is a smaller MVP; where the two differ, see [Initial release](#initial-release).
 
 A small platform service that issues each agent pod a short-lived GitHub installation token, downscoped to the pod's role and one repository. Agents never hold the GitHub App private key or a cloud identity.[^agent-secrets] For artifact transfers they receive scoped Blob SAS URLs from the artifact service ([ADR-005](../decisions/005-state-and-artifacts.md)).
 
@@ -84,11 +84,12 @@ The first build is an MVP, not the target design. It proves one thing: pods get 
 
 | | Target design | Initial release |
 |---|---|---|
-| Roles | planner, coder, reviewer, open-PR step | `planner` and `coder` only. The coder opens the PR; there is no reviewer or open-PR step. |
+| Roles | planner, coder, reviewer, open-PR step | `planner`, `coder` and `reviewer` (since 2026-11-29). The coder opens the PR; there is no open-PR step. |
 | Planner permissions | `issues: write`, `contents: read` | `contents: read`, `issues: read`. It only reads the issue and clones. |
 | Coder permissions | `contents: write` | `contents: write`, `pull_requests: write`, `issues: read`. It opens the PR itself. |
+| Reviewer permissions | `contents: read`, `pull_requests: write` | `contents: read`, `pull_requests: write`, `issues: read`. It posts a comment review; the App can't approve a PR it opened itself. |
 | Assignment metadata | run, step and attempt identifiers plus the repository | one pod annotation, `flok-ai.com/repo` (`owner/repo`), set by the workflow template. Run, step and attempt labels wait for the workflow service. |
-| Repository allowlist | broker configuration | broker configuration, mapping `owner/repo` to its numeric repository ID and installation ID |
+| Repository allowlist | broker configuration | YAML file `repos.flok.yaml`, mounted from a ConfigMap (since 2026-11-22), mapping `owner/repo` to its numeric repository ID and installation ID |
 | App private key | broker reads Key Vault with its workload identity | mounted as a file by the Secrets Store CSI driver (`token-broker-gh-app-private-key`), so the broker needs no Azure SDK |
 | Trigger | workflow service submits the workflow | the human developer runs `argo submit` |
 
@@ -119,6 +120,8 @@ The first build is an MVP, not the target design. It proves one thing: pods get 
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-11-29 | Reviewer role: `contents: read`, `pull_requests: write`, `issues: read` | Comment review only; a second App so the reviewer can approve is a placeholder ([flok#38](https://github.com/flok-ai/flok/issues/38)). [github-broker#38](https://github.com/flok-ai/github-broker/pull/38) |
+| 2026-11-22 | Allowlist read from a mounted YAML file | Add a repository without a new image. [github-broker#23](https://github.com/flok-ai/github-broker/issues/23) |
 | 2026-11-22 | Pod annotation renamed to `flok-ai.com/repo`; all flok Kubernetes keys use the `flok-ai.com/` prefix | Was `ai-native-sdlc/repository`. The prefix only needs to be a domain flok controls; it never resolves. Applies to future run, step and attempt labels and any custom resource API group. Hard switch: broker and workflow templates change together, no dual-key support. [flok#36](https://github.com/flok-ai/flok/issues/36) |
 | 2026-11-13 | First build is an MVP: two roles, one repository annotation, App key as a mounted file | [Initial release](#initial-release). The coder opens the PR, so it gets `pull_requests: write`; no run, step or attempt labels until the workflow service needs them. |
 | 2026-10-24 | Clarify short-lived issuance and shared-namespace Secret access | Fresh per-step issuance avoids standing shared access tokens; issued GitHub tokens remain reusable until expiry/revocation. Secret mounts do not force per-role namespaces. |

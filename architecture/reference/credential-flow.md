@@ -1,9 +1,9 @@
 # Credential flow — one run, end to end
 
-Who creates each credential, where it lives, and which pod may hold it, for one run of the initial-release workflow: `argo submit` → `foreman` → planner → coder → pull request. Current since the [ADR-017](../decisions/017-serviceaccount-caller-authentication.md) cutover on 2026-11-29.
+Who creates each credential, where it lives, and which pod may hold it, for one run of the `initial-release` workflow: `argo submit` → `foreman` → planner → coder → reviewer → `coder-fix` (only if the reviewer requests changes) → exit handler. Current since the [ADR-017](../decisions/017-serviceaccount-caller-authentication.md) cutover and the reviewer step on 2026-11-29, and the run and step reports on 2026-11-30.
 
 - **No shared credentials between pods.** Every pod proves who it is with its own projected Kubernetes ServiceAccount token: audience `platform-services` for platform services ([ADR-017](../decisions/017-serviceaccount-caller-authentication.md)), audience `token-broker` for the [GitHub token broker](./token-broker.md). Neither service accepts the other's token.
-- **Only the trusted `foreman` step can create runs.** Platform services accept run creation only from the `foreman` ServiceAccount, and agent calls only from pods whose Workflow already has a run.
+- **Only trusted steps create and close runs.** Platform services accept run creation only from the `foreman` ServiceAccount and the run report only from the `run-reporter` ServiceAccount (the exit handler), and agent calls only from pods whose Workflow already has a run.
 - **Agents get long-lived secrets only by mount.** Key Vault values arrive through the CSI driver under the pod's own workload identity, one secret-scoped grant each ([ADR-003](../decisions/003-platform-services-vs-agent-pods.md#workload-identity-for-long-lived-secrets)).
 - **Artifact bytes go directly to Blob Storage** with short-lived, one-blob SAS URLs. Platform services sign them with a user delegation key and never hold a storage account key ([ADR-015](../decisions/015-sas-signing-and-local-identity.md)).
 - **Credentials reach the `main` container only.** Argo's helper containers (`init`, `wait`) get neither the workload identity token, the projected tokens nor the mounted secrets.
@@ -19,12 +19,14 @@ sequenceDiagram
   box rgb(243,244,246) Trusted platform
     participant K as ☸️ Kubernetes (Argo, kubelet, CSI, API)
     participant F as ⚙️ foreman step
+    participant X as ⚙️ run-reporter (exit handler)
     participant S as Platform services
     participant T as 🎟️ Token broker
   end
   box rgb(244,252,232) agents namespace (untrusted)
     participant P as 🪿 Planner
     participant C as 🪿 Coder
+    participant R as 🪿 Reviewer
   end
   box rgb(243,244,246) Azure
     participant V as 🔐 Key Vault
@@ -74,6 +76,28 @@ sequenceDiagram
     C->>G: push agent/ branch, gh pr create (App token, as flok-ai[bot])
   end
 
+  rect rgb(244,252,232)
+    Note over R,L: Reviewer pod
+    K->>V: CSI as reviewer-mi: read AI gateway key
+    K->>R: mount AI gateway key, project tokens
+    R->>T: exchange token-broker token
+    T-->>R: GitHub App token: contents read, pull requests write, issues read, one repository
+    R->>S: GET /api/artifacts/ID/sas for the plan
+    R->>B: GET plan (SAS)
+    R->>L: model calls (AI gateway key)
+    R->>G: comment review with verdict (App token, as flok-ai[bot])
+  end
+
+  Note over C,R: Verdict changes_requested: one coder-fix pod runs as the coder,<br/>with its own tokens and step record, and pushes to the same branch
+  Note over P,S: Every agent pod, after goose exits: upload its transcript (write SAS)<br/>and POST /api/steps/report (timing, exit code, token usage)
+
+  rect rgb(243,244,246)
+    Note over X,S: Exit handler, after the last step
+    K->>X: project token, audience platform-services
+    X->>S: POST /api/runs/report: status, duration, PR URL, failures
+    S->>K: TokenReview, get pod: ServiceAccount run-reporter
+  end
+
   rect rgb(232,241,253)
     Note over H,G: Review and cleanup
     H->>G: review and merge (own identity)
@@ -87,14 +111,14 @@ Platform services' own access, not shown above: TokenReview (cluster-wide) and `
 
 | Credential | Created by | Stored in | Held by | Scope | Lifetime |
 |---|---|---|---|---|---|
-| Projected token, audience `platform-services` | Kubernetes | Pod, `main` container | `foreman`, planner, coder | Identifies one pod (ServiceAccount, pod UID) to platform services; role from the ServiceAccount | 10 minutes, refreshed by the kubelet |
-| Projected token, audience `token-broker` | Kubernetes | Pod, `main` container | Planner, coder | Identifies one pod to the broker | 10 minutes, refreshed by the kubelet |
+| Projected token, audience `platform-services` | Kubernetes | Pod, `main` container | `foreman`, planner, coder, reviewer, `run-reporter` | Identifies one pod (ServiceAccount, pod UID) to platform services; role from the ServiceAccount | 10 minutes, refreshed by the kubelet |
+| Projected token, audience `token-broker` | Kubernetes | Pod, `main` container | Planner, coder, reviewer | Identifies one pod to the broker | 10 minutes, refreshed by the kubelet |
 | GitHub App installation token | Token broker | Agent pod memory | One agent pod | Its role's permissions on one allowlisted repository | 1 hour (GitHub) |
 | GitHub App private key | Human | Key Vault, mounted by CSI | Token broker only | Mints installation tokens | Until rotated |
 | Upload / download SAS | Platform services | Nowhere: response only | One agent pod | One blob, write or read | 5 minutes |
-| AI gateway key | Human | Key Vault, mounted by CSI | Planner, coder | Model calls | Static |
+| AI gateway key | Human | Key Vault, mounted by CSI | Planner, coder, reviewer | Model calls | Static |
 | GPG private key | Human | Key Vault, mounted by CSI | Coder only | Signs commits as `@julieio-goose` | Key expiry |
-| Workload identity token | Kubernetes, projected | Pod | Planner, coder, platform services, broker | Exchanged for its own managed identity's grants only | Auto-rotated |
+| Workload identity token | Kubernetes, projected | Pod | Planner, coder, reviewer, platform services, broker | Exchanged for its own managed identity's grants only | Auto-rotated |
 | Argo executor token | Human, once | Kubernetes Secret | Argo's `init` and `wait` containers | Report step results | Static |
 | Human Azure and kube login | Human | Laptop | Human | Cluster admin | Session |
 
@@ -102,10 +126,10 @@ Retired on 2026-11-29: the HMAC signing key, the per-step HMAC tokens and the pl
 
 ## Isolation inside a pod
 
-- **Workload identity token:** the pod annotation `azure.workload.identity/skip-containers: init;wait` keeps it out of Argo's helper containers. `foreman` has no workload identity.
+- **Workload identity token:** the pod annotation `azure.workload.identity/skip-containers: init;wait` keeps it out of Argo's helper containers. `foreman` and `run-reporter` have no workload identity.
 - **Mounted secrets and projected tokens:** Argo copies every `main` volume mount into its `wait` container under `/mainctrfs`. A `podSpecPatch` in each template deletes the credential copies.
 - **Kubernetes API:** no pod in the run gets a Kubernetes API token. `automountServiceAccountToken` is off; the projected tokens carry audiences that only platform services and the broker accept.
-- **Between roles:** each pod mounts only its own CSI class. The planner can't read the GPG key; its GitHub token can't push.
+- **Between roles:** each pod mounts only its own CSI class. Planner and reviewer can't read the GPG key, and their GitHub tokens can't push.
 - **Between pods of one role:** each pod has its own token and its own step record, so a second coder pod never reuses the first one's credential.
 
 ## Accepted trade-offs

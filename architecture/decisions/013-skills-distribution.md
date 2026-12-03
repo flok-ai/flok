@@ -1,8 +1,8 @@
 # ADR-013: Skills distribution — baked for the POC, target left to the platform
 
-- **Status:** Accepted
+- **Status:** Accepted — POC option not built yet: one `agent-base` image, no skills baked
 - **Date:** 2026-10-21 (POC choice 2026-10-19)
-- **Context:** Cloud agent pods — how each agent role gets its skill set. Analysis originally in [stale/skills-distribution-and-governance.stale.md](../../stale/skills-distribution-and-governance.stale.md).
+- **Context:** Cloud agent pods — how each agent role gets its skill set. Analysis originally in [stale/skills-distribution-and-governance.stale.md](https://github.com/flok-ai/flok/blob/b16299616359b00fe1ac51abae835d25fad05008/stale/skills-distribution-and-governance.stale.md).
 
 ## Context
 
@@ -19,7 +19,7 @@ goose has **no governance layer for skills**:
 
 Why it matters:
 
-- **A skill can derail an unattended run.** In the [goose-container](../../spikes/goose-container/) spike, superpowers' `brainstorming` (*"You MUST use this before any creative work"*) auto-loaded and ended two headless runs on an unanswered confirmation prompt — exit 0, no output, no error.
+- **A skill can derail an unattended run.** In the [goose-container](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-container) spike, superpowers' `brainstorming` (*"You MUST use this before any creative work"*) auto-loaded and ended two headless runs on an unanswered confirmation prompt — exit 0, no output, no error.
 - **A cloned repo extends the agent.** Project-level skills merge with the global set, so a repo carrying `.agents/skills/` contributes skills to the run.
 - **Motivation, stated honestly:** today it is tidiness — a reviewer does not need deployment skills, and confirm-first skills break headless runs. Long-term it is security. The cheap option is adequate for the first and not for the second.
 
@@ -39,6 +39,8 @@ Constraints for any option:
 **Bake skills into the image, one image per role** — option A below. Role images inherit from a shared base and differ only in which skills are copied in ([ADR-010](./010-agent-images.md)). Confirm-first skills are not shipped in images for unattended runs.
 
 Not a recommendation for other platforms; it is the simplest option that is reproducible and has no runtime dependency.
+
+Not built yet: every role runs the same `agent-base` image without skills ([ADR-010](./010-agent-images.md)).
 
 ## Alternatives considered
 

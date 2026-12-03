@@ -29,7 +29,7 @@ Level 2 is not a stronger *kernel* boundary than Level 1 — both are containers
 ### MVP / POC scope
 
 - Level 1 in daily use ([ADR-001](./001-dev-container-agent-identity.md), [dev container](../reference/dev-container.md)).
-- Level 2 not built. Straight to AKS — no local cluster.
+- Level 2 built on AKS: cluster since 2026-10-22, agent pods since the initial release (2026-11-11). Straight to AKS — no local cluster.
 - No egress firewall (cost).
 
 ## Alternatives considered

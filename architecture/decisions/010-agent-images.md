@@ -1,6 +1,6 @@
 # ADR-010: Agent images — official goose base, skills baked, one image per role
 
-- **Status:** Accepted — base image preference pending measurement
+- **Status:** Accepted — base image measured and built (2026-10-22); role images not built
 - **Date:** 2026-10-21 (image plan 2026-10-19)
 - **Context:** Cloud tier, agent pods.
 
@@ -25,11 +25,12 @@ As above, published per role.
 ### MVP / POC scope
 
 - Skills baked into images, one image per role ([ADR-013](./013-skills-distribution.md)).
-- One image, [goose-k8s-prep](../../spikes/goose-k8s-prep/), on `ghcr.io/aaif-goose/goose:v1.48.0`.
+- One image, `agent-base` in [flok-ai/agent-images](https://github.com/flok-ai/agent-images), on `ghcr.io/aaif-goose/goose:v1.48.0`, pinned by digest. Every role runs it; no role images and no baked skills yet.
+- `glab` is not installed: the platform is GitHub only for now.
 
 ## What the size claim rests on
 
-Measured in [goose-k8s-prep](../../spikes/goose-k8s-prep/README.md#base-image):
+First measured in the [goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep) spike:
 
 | | Size |
 |---|---|
@@ -39,13 +40,13 @@ Measured in [goose-k8s-prep](../../spikes/goose-k8s-prep/README.md#base-image):
 
 - goose arrives stripped upstream, ~60MB smaller than the hand-installed binary.
 - The final image grew because it carries Python and TypeScript that the old one lacked.
-- **Not measured:** the same toolchain on `devcontainers/base:ubuntu`. The preference holds only if that comparison comes out in goose's favour.
+- **Measured since (2026-10-22):** with the same toolchain, the image on the official goose base was 1.019 GB and the one on Microsoft's Ubuntu dev container base 1.913 GB, 46.7% smaller. The preference holds; decided in [agent-images ADR-001](https://github.com/flok-ai/agent-images/blob/main/architecture/decisions/001-agent-base-image.md).
 
 ## Alternatives considered
 
 | Option | Why not (yet) |
 |---|---|
-| `devcontainers/base:ubuntu` + install goose, `agent` user | Earlier plan. Unmeasured against the official base. |
+| `devcontainers/base:ubuntu` + install goose, `agent` user | Earlier plan. 1.913 GB vs. 1.019 GB on the official base ([agent-images ADR-001](https://github.com/flok-ai/agent-images/blob/main/architecture/decisions/001-agent-base-image.md)). |
 | Skills fetched at startup under the pod's identity | See [ADR-013](./013-skills-distribution.md) — options left to the platform; needs pod identity, ruled out here by ADR-003. |
 
 ## Consequences

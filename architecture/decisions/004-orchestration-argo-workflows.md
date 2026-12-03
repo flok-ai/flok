@@ -1,8 +1,8 @@
 # ADR-004: Orchestration — Argo Workflows, one pod per agent step
 
-- **Status:** Accepted — initial release built (2026-11-11): linear `foreman → planner → coder`, no review loop
+- **Status:** Accepted — built (2026-11-11); reviewer and one fix round since 2026-11-29
 - **Date:** 2026-10-21 (final decision 2026-10-20)
-- **Context:** Cloud tier. Supersedes the earlier single-Job design and Argo Events in [phase 2](../../spikes/orchestration-k8s-phase-2.md).
+- **Context:** Cloud tier. Supersedes the earlier single-Job design and Argo Events in [phase 2](https://github.com/flok-ai/flok/blob/b16299616359b00fe1ac51abae835d25fad05008/spikes/orchestration-k8s-phase-2.md).
 
 ## Context
 
@@ -32,7 +32,8 @@ As above, on AKS.
 
 Built for the initial release (2026-11-11): Argo Workflows 4.1.6 on AKS, one pod per step. The human starts a run with `argo submit`; the [`initial-release` template](https://github.com/flok-ai/workflows) runs `foreman → planner → coder`, and the coder opens a signed PR.
 
-- **Not built:** the review loop and iteration cap, and the webhook trigger through the workflow service.
+- **Since 2026-11-29:** a reviewer step posts a comment review with a verdict. On `changes_requested`, one `coder-fix` step runs, with no second review. An exit handler reports the run outcome (since 2026-11-30).
+- **Not built:** review loops beyond one fix round, and the webhook trigger through the workflow service.
 
 ## Alternatives considered
 
