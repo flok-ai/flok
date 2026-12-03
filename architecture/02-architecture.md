@@ -24,7 +24,7 @@ One workflow run, from issue to pull request. The POC runs on Azure (AKS); the d
 7. The agent reports status to the workflow service. For artifact access, it calls the artifact service with its projected ServiceAccount token; after validating the pod, run, artifact and permission, the service returns a Blob SAS URL. The agent transfers artifact bytes directly to/from Azure Storage.
 
 > [!NOTE]
-> **Initial release (2026-11-11).** The human starts a run with `argo submit` instead of a webhook. A trusted `foreman` step creates the run in platform services; each agent pod then authenticates with its own ServiceAccount token ([ADR-017](./decisions/017-serviceaccount-caller-authentication.md), since 2026-11-29) and gets its GitHub token from the broker (since 2026-11-20). Planner and coder run once each, no review loop. See the [credential flow](./reference/credential-flow.md).
+> **Built today.** The human starts a run with `argo submit` instead of a webhook. A trusted `foreman` step creates the run in platform services; each agent pod then authenticates with its own ServiceAccount token ([ADR-017](./decisions/017-serviceaccount-caller-authentication.md), since 2026-11-29) and gets its GitHub token from the broker (since 2026-11-20). Planner, coder and reviewer run once each; if the reviewer requests changes, one `coder-fix` step runs, with no second review. Each step reports its timing, usage and transcript, and an exit handler reports the run outcome (since 2026-11-30). See the [credential flow](./reference/credential-flow.md).
 
 Steps 3–7 repeat for each agent in the loop. Decisions: [ADR-003](./decisions/003-platform-services-vs-agent-pods.md), [ADR-004](./decisions/004-orchestration-argo-workflows.md), [ADR-005](./decisions/005-state-and-artifacts.md).
 
@@ -95,7 +95,7 @@ The full reasoning lives in the [ADRs](./decisions/). In short — decided for t
 | Agent pods: no cloud identity[^agent-secrets]; ServiceAccount tokens to platform services; one `agents` namespace, ServiceAccount per role | [003](./decisions/003-platform-services-vs-agent-pods.md), [017](./decisions/017-serviceaccount-caller-authentication.md) |
 | GitHub token broker instead of tokens in a cloud vault | [003](./decisions/003-platform-services-vs-agent-pods.md), [012](./decisions/012-agent-identity-commits-vs-github-tokens.md) |
 | Workflow service is the system of record; webhook goes straight to it | [004](./decisions/004-orchestration-argo-workflows.md), [005](./decisions/005-state-and-artifacts.md) |
-| One PostgreSQL server, separate databases; Argo via workload identity | [005](./decisions/005-state-and-artifacts.md) |
+| One PostgreSQL server for the platform services; Argo keeps no database | [005](./decisions/005-state-and-artifacts.md) |
 
 **Interim choices** — POC shortcuts, each with a production path:
 

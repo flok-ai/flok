@@ -21,22 +21,42 @@ Branch protection alone does not close path 1. **Secret placement** does.
 
 ## Controls
 
+This is not a final design. The controls started at zero trust and loosen one step at a time as confidence in the agents grows. Each iteration records the gaps it accepts, so the trade-offs stay visible.
+
+### Current: iteration 2 (since 2026-12-02)
+
 | # | Setting | Closes |
 |---|---|---|
 | 1 | Agent account = collaborator, **write** role. Never maintain or admin. | Changing rulesets, environments, secrets |
-| 2 | Ruleset on `main`: **Restrict updates**. Bypass: admin only. A merge is an update, so the agent can neither push nor merge. "Require a pull request" alone is not enough — the PR "doesn't necessarily have to be approved, but it must be opened." [^available-rules] | Agent code reaching `main` without a human merge |
-| 3 | Ruleset on branches: create / update / delete only for agent prefixes, e.g. `agent/`, `codex/`, `claude/`. Bypass: admin only. | Agent touching other people's branches |
+| 2 | Ruleset on `main`: **require a pull request with one approval**, dismiss approvals when new commits are pushed, merge or squash only, signed commits, no force-push, no deletion. No bypass actors, so the rules bind the human developer too. | Agent code reaching `main` without an approved review |
+| 3 | Ruleset on branches: **create and delete** only for agent prefixes, e.g. `agent/`, `codex/`, `claude/`. Updates to existing branches are not restricted. No bypass actors. | Agent creating or deleting other people's branches |
 | 4 | **No repository secrets.** | Path 1 — "Any user with write access to your repository has read access to all secrets configured in your repository." [^hardening] |
 | 5 | **Environment secrets only**, and every environment holding secrets has a **protection rule** — deployment branches limited to `main`. | Path 1 — jobs "can only access these secrets after any configured rules (for example, required reviewers) pass." [^environments] |
-| 6 | Production deploys run only through the protected environment. | Path 2 — an agent branch cannot satisfy the `main`-only rule, and agents cannot push to `main` (2). |
+| 6 | Production deploys run only through the protected environment, and Production requires the human developer's approval (required reviewers, since 2026-11-29). | Path 2 — an agent branch cannot satisfy the `main`-only rule, and a deployment from `main` waits for the human developer. |
 | 7 | Third-party deploy integrations build only for team members. | Path 2 outside Actions. Observed in testing: Vercel refused preview builds for commits by a user not in the Vercel team. |
 
-**Net effect:** production secrets and production deploys are reachable only after a human (or another actor with access to `main`) merges.
+**Net effect:** production secrets and deploys are reachable only from `main` and only after the human developer approves the Production deployment. Code reaches `main` through a pull request with one approval.
 
 > [!IMPORTANT]
-> **`workflow_dispatch` on `main` reaches production.** Write role includes dispatch; via API it needs only the `repo` scope. [^dispatch] A dispatch on `main` satisfies the `main`-only rule (5), so the net effect above does not hold for deploy workflows with a dispatch trigger. Confirmed 2026-10-21.
+> **Accepted gap in iteration 2: the agent can approve a pull request it didn't author, and then merge it.** An approval counts from any collaborator with write access except the PR's author. The agent account holds write, so it can approve a PR opened by another identity, for example `flok-ai[bot]`, and merge it without a human review. It can also merge its own PR once the human developer has approved it; pushing new commits after that dismisses the approval. Follows from GitHub's approval rules; not tested.
 >
-> No role-level switch to remove dispatch was found on any plan. [^custom-roles] POC mitigation: required reviewers on Production — on Pro, public repos only. [^deployments]
+> Production stays behind the human developer's approval (6), so the gap reaches `main`, not deployments. Today `flok-ai[bot]` opens PRs only in test repositories, but one of them, the eval target, already uses the iteration 2 rules.
+
+> [!IMPORTANT]
+> **`workflow_dispatch` on `main` reaches production.** Write role includes dispatch; via API it needs only the `repo` scope. [^dispatch] A dispatch on `main` satisfies the `main`-only rule (5). No role-level switch to remove dispatch was found on any plan. [^custom-roles] Confirmed 2026-10-21.
+>
+> Mitigation in place since 2026-11-29: Production requires the human developer as reviewer (6). A dispatch by the agent waits for that approval, and the agent can't approve it (tested 2026-11-29). Required reviewers on environments are available on public repositories, or with a paid plan. [^deployments]
+
+### Where we started: iteration 1, zero trust
+
+The first iteration assumed the agent could not be trusted with `main` at all:
+
+| # | Setting | Closes |
+|---|---|---|
+| 2 | Ruleset on `main`: **Restrict updates**. A merge is an update, so the agent can neither push nor merge. "Require a pull request" alone is not enough — the PR "doesn't necessarily have to be approved, but it must be opened." [^available-rules] | Agent code reaching `main` without a human merge |
+| 3 | Ruleset on branches: create / update / delete only for agent prefixes. | Agent touching other people's branches |
+
+Controls 1 and 4–7 were the same. With no bypass actor, restricting updates also blocked the human developer's own merges, and every merge needed a ruleset change. Iteration 2 replaces controls 2 and 3. The `aks-architect-ai` test repository still uses iteration 1.
 
 ## Pitfalls
 
@@ -45,15 +65,15 @@ Branch protection alone does not close path 1. **Secret placement** does.
 - **Privileged triggers.** `pull_request_target` and `workflow_run` "are privileged, which means they share the same cache of the main branch with other privileged workflow triggers, and may have repository write access and access to referenced secrets." [^hardening] They run the workflow from the base branch, but must not check out and execute agent-authored code.
 - **The fork rule does not help here.** Secrets "are not passed to workflows that are triggered by a pull request from a fork." [^ui] Agents push branches to the same repo, not from a fork.
 - **Public → private.** "If you convert a repository from public to private, any configured protection rules or environment secrets will be ignored." [^environments]
-- **Plan.** "Users with GitHub Free plans can only configure environments for public repositories." [^environments] Private repos need Pro (user) or Team (org).
+- **Plan.** "Users with GitHub Free plans can only configure environments for public repositories." [^environments] Private repos need Pro (user) or Team (org). The `flok-ai` organization is on Free: its private repositories, such as the evals repository, get no environments, and no rulesets either.
 
 ## Target design vs. MVP
 
 | | Target design | MVP / POC |
 |---|---|---|
-| Owner | GitHub organization | the developer's personal account |
-| Plan | GitHub Enterprise | GitHub Pro |
-| Agent / human split | agents in their own **team**; rulesets (3) apply to that team, human collaborators create any branch | no teams; rulesets (3) bind **every** non-admin collaborator — fine while the developer is the only human |
+| Owner | GitHub organization | the `flok-ai` organization since 2026-11-20; test repositories stay under the developer's personal account |
+| Plan | GitHub Enterprise | GitHub Free for the organization; public repositories get rulesets and environments |
+| Agent / human split | agents in their own **team**; rulesets (3) apply to that team, human collaborators create any branch | no teams; rulesets have no bypass actors and bind **every** collaborator, the human developer included — fine while the developer is the only human |
 | Why | Bypass lists take repo roles, teams, GitHub Apps [^rulesets]. Humans and agents both hold write, so role alone cannot separate them. Teams require an organization. | — |
 
 ## Unverified
@@ -64,6 +84,8 @@ Branch protection alone does not close path 1. **Secret placement** does.
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-12-02 | Iteration 2: `main` requires a pull request with one approval instead of restricting updates; branch rules restrict only creation and deletion | Loosen controls as confidence in the agents grows; restricting updates also blocked the human developer's own merges. Accepted gap: the agent can approve a PR it didn't author and merge it ([Controls](#current-iteration-2-since-2026-12-02)). [infrastructure `a815ac4`](https://github.com/flok-ai/infrastructure/commit/a815ac43709087fa87308409a0e227b7af8dbc3c) |
+| 2026-11-29 | Production requires the human developer as reviewer | Closes the `workflow_dispatch` path to production for image publishing; an agent dispatch waits and can't approve itself. |
 | 2026-10-21 | Least privilege on the repo, not the token | Role + rulesets + secret placement. The token is a classic PAT; granularity lives in the repo. [ADR-001](../decisions/001-dev-container-agent-identity.md) |
 | 2026-10-21 | Environment secrets only | Repo secrets are readable by every write collaborator, agents included. |
 | 2026-10-21 | Production tied to `main` via environment protection rule | Agents cannot push to `main`, so cannot satisfy the rule. |
