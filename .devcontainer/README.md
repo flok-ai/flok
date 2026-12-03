@@ -8,7 +8,7 @@
 
 ### Features
 
-- **Custom image:** `julieio/agent-devcontainer` supplies the base environment; the sample pins a version.
+- **Custom image:** [`julieio/agent-devcontainer`](https://hub.docker.com/r/julieio/agent-devcontainer) supplies the base environment; the sample pins a version.
 - **Python 3.12:** adds Python and its tooling through a dev-container feature, alongside the custom image.
 - **Docker-in-Docker:** provides a Docker daemon inside the container to build and run container images. This feature uses privileged container operation.
 - **Dotfiles:** [Julie's shell configuration](https://github.com/julie-ng/dotfiles) makes the environment familiar across sessions. Included as an example; replace or remove it for your own setup. The configured install command is `sync.sh --force`.

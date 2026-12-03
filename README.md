@@ -55,18 +55,17 @@ Each component is built, versioned and deployed on its own.
 - **Next:** a read-only run viewer showing runs, steps, transcripts and cost.
 - **Later:** webhook trigger, review loops beyond one fix round, role images with skills baked in.
 
-### Example Workflow Run
+### Example workflow run
 
-For cost reasons, the Kubernetes cluster is not running full time and thus a web hook is currently impractical. Instead the workflows are submitted by hand, e.g.
-
+To save cost, the Kubernetes cluster doesn't run full time, so a webhook trigger isn't practical yet. Runs are submitted by hand instead:
 
 ```bash
-make submit-workflow ACR=aisdlctb1fcr.azurecr.io REPOSITORY=julie-ng/aks-architect-ai ISSUE=7
+make submit-workflow ACR=<registry>.azurecr.io REPOSITORY=julie-ng/flok-eval-target ISSUE=1
 ```
 
-And after its finished, the agent opens a pull request [(see example PR)](https://github.com/julie-ng/aks-architect-ai/pull/11) and the output looks like this:
+About three minutes later, the agents have planned, implemented and reviewed the change, and the pull request is open: [flok-eval-target#2](https://github.com/julie-ng/flok-eval-target/pull/2), including the reviewer's comment. Argo shows the run like this:
 
-```bash
+```text
 Name:                initial-release-xd485
 Namespace:           agents
 ServiceAccount:      planner
@@ -81,7 +80,7 @@ Duration:            3 minutes 21 seconds
 Progress:            5/5
 ResourcesDuration:   23s*(1 cpu),4m22s*(100Mi memory)
 Parameters:
-  acr:               aisdlctb1fcr.azurecr.io
+  acr:               <registry>.azurecr.io
   repository:        julie-ng/flok-eval-target
   issue:             1
   planner_model:     openai/gpt-5.2-codex
@@ -103,13 +102,13 @@ STEP                             TEMPLATE                   PODNAME             
  └───✔ run-reporter              run-reporter/run-reporter  initial-release-xd485-run-reporter-4148166333  4s
 ```
 
-The workflow is very much in early stages and bare-bones. Development has focussed on secure-first and cloud-native, scalable foundations.  
+The reviewer approved, so the `coder-fix` step was skipped. After the last step, the exit handler reports the run's outcome to platform services.
+
+The workflow itself is still early and bare-bones. So far, the work has gone into the foundations: security first, cloud-native and built to scale.
 
 ## What's New?
 
 ### 2026-12-02
-
-<!-- DRAFT for julie-ng to edit -->
 
 **Added**
 
