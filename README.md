@@ -60,7 +60,7 @@ Each component is built, versioned and deployed on its own.
 To save cost, the Kubernetes cluster doesn't run full time, so a webhook trigger isn't practical yet. Runs are submitted by hand instead:
 
 ```bash
-make submit-workflow ACR=<registry>.azurecr.io REPOSITORY=julie-ng/flok-eval-target ISSUE=1
+make submit-workflow ACR=aisdlctb1fcr.azurecr.io REPOSITORY=julie-ng/flok-eval-target ISSUE=1
 ```
 
 About three minutes later, the agents have planned, implemented and reviewed the change, and the pull request is open: [flok-eval-target#2](https://github.com/julie-ng/flok-eval-target/pull/2), including the reviewer's comment. Argo shows the run like this:
@@ -80,7 +80,7 @@ Duration:            3 minutes 21 seconds
 Progress:            5/5
 ResourcesDuration:   23s*(1 cpu),4m22s*(100Mi memory)
 Parameters:
-  acr:               <registry>.azurecr.io
+  acr:               aisdlctb1fcr.azurecr.io
   repository:        julie-ng/flok-eval-target
   issue:             1
   planner_model:     openai/gpt-5.2-codex
