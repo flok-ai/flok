@@ -77,7 +77,7 @@ goose configure
 - Claude Code CLI does the authenticating (normal `/login` OAuth). goose orchestrates around it, doesn't hold the subscription.
 - MCP extensions configured in goose pass through to Claude — existing `.mcp.json` carries through.
 
-<img src="./../images/goose-ui-configure-provider.png" alt="Goose UI connected to Claude via ACP" width="400">
+<img src="../../images/goose-ui-configure-provider.png" alt="Goose UI connected to Claude via ACP" width="400">
 
 ### Known gap
 
@@ -116,7 +116,7 @@ GOOSE_THINKING_EFFORT: medium
 
 - Provider slug is `vercel_ai_gateway` — not guessable, comes from the [declarative JSON](https://goose-docs.ai/docs/guides/providers/#vercel-ai-gateway).
 - Model strings are `creator/model-name`.
-- API key via env: `AI_GATEWAY_API_KEY` — how the spikes do it. Target: key delivered as a file ([ADR-006](../decisions/006-models-and-llm-access.md)).
+- API key via env: `AI_GATEWAY_API_KEY`. In the cluster the key is mounted as a file from Key Vault and the image entrypoint exports it. Target: goose reads the file directly ([ADR-006](../decisions/006-models-and-llm-access.md)).
 - `GOOSE_PROVIDER` / `GOOSE_MODEL` env vars override the file. ✅ Verified in-container 2026-08-30 — a bogus `GOOSE_PROVIDER` beat the baked `active_provider` and errored with "No model configured."
 
 > [!Tip]
@@ -124,9 +124,9 @@ GOOSE_THINKING_EFFORT: medium
 
 ### Driving it from a controller
 
-**Each agent step runs `goose run --recipe`** with per-task `--params` — one process per pod, no client. Recipes replaced `--text` in the spikes ([goose-k8s-prep](../../spikes/goose-k8s-prep/)).
+**Each agent step runs `goose run --recipe`** with per-task `--params` — one process per pod, no client. Recipes replaced `--text` in the spikes ([goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep)).
 
-`goose acp` + an ACP client is the alternative when a controller needs streaming progress, permission prompts, or mid-task intervention. Proven working: [`spikes/goose-acp-spawn/`](../../spikes/goose-acp-spawn/).
+`goose acp` + an ACP client is the alternative when a controller needs streaming progress, permission prompts, or mid-task intervention. Proven working: [`spikes/goose-acp-spawn/`](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-acp-spawn).
 
 ## Decision log
 

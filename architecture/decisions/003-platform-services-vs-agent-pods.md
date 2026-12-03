@@ -16,9 +16,9 @@
 |---|---|---|
 | Examples | workflow service, artifact service, token broker, Argo | planner, coder, reviewer, open-PR step |
 | Trust | trusted | untrusted |
-| Cloud identity | workload identity → PostgreSQL (incl. Argo), Blob, Key Vault | **none**, except read access to the long-lived secrets the pod needs (below) |
+| Cloud identity | workload identity → PostgreSQL, Blob, Key Vault | **none**, except read access to the long-lived secrets the pod needs (below) |
 | GitHub | broker holds the App key | short-lived token from the broker ([ADR-012](./012-agent-identity-commits-vs-github-tokens.md)) |
-| Kubernetes | normal | no API access; projected ServiceAccount tokens, audiences `token-broker` and `platform-services`; planner and coder also carry the workload identity token (below) |
+| Kubernetes | normal | no API access; projected ServiceAccount tokens, audiences `token-broker` and `platform-services`; planner, coder and reviewer also carry the workload identity token (below) |
 | Platform services | — | projected ServiceAccount token, audience `platform-services` (below) |
 
 - **One `agents` namespace, one ServiceAccount per role.** ServiceAccount = role, pod = run.
@@ -51,6 +51,7 @@ Agent pods read the long-lived secrets they need directly from Key Vault. The Ke
 |---|---|
 | planner | AI gateway key |
 | coder | AI gateway key, commit-signing key |
+| reviewer | AI gateway key (since 2026-11-29) |
 
 - **Why acceptable:** every delivery option places the secret in the pod. An identity that can read only those secrets adds no capability; a leaked workload identity token reaches only what the pod already holds.
 - **Why not copies in Kubernetes Secrets:** manual or per-run copies in etcd, rotated by hand. The CSI mount reads the current value.
@@ -67,9 +68,9 @@ As above.
 
 Built for the initial release (2026-11-11). See the [credential flow](../reference/credential-flow.md).
 
-- `agents` namespace, one ServiceAccount per role; planner and coder run as separate pods.
+- `agents` namespace, one ServiceAccount per role; planner, coder and reviewer run as separate pods (reviewer since 2026-11-29). The `coder-fix` step runs as the coder.
 - Agent → platform services: projected ServiceAccount tokens, one step record per pod ([ADR-017](./017-serviceaccount-caller-authentication.md), built 2026-11-29). HMAC step tokens ([ADR-016](./016-hmac-caller-authentication.md)) were used until then.
-- Long-lived secrets by workload identity and CSI, one secret-scoped grant each: planner reads the AI gateway key; coder also the GPG key.
+- Long-lived secrets by workload identity and CSI, one secret-scoped grant each: planner and reviewer read the AI gateway key; coder also the GPG key.
 - GitHub tokens per pod from the [token broker](../reference/token-broker.md) (2026-11-20), replacing the temporary shared PAT.
 
 ## Alternatives considered

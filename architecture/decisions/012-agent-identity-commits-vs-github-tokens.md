@@ -1,11 +1,8 @@
 # ADR-012: Agent identity — commits vs. GitHub tokens
 
-- **Status:** Accepted — commits and signing built (2026-11-11); token broker not built, temporary PAT
+- **Status:** Accepted — built: commits and signing (2026-11-11), token broker (2026-11-20)
 - **Date:** 2026-10-21
 - **Context:** Cloud tier (Level 2, K8s pods), no human starts the run. Dev container identity is [ADR-001](./001-dev-container-agent-identity.md).
-
-> [!IMPORTANT]
-> Not everything in this ADR has been built or tested in this repo. No GitHub App is registered for this project yet. Claims marked **Unverified** must be checked before implementation.
 
 ## Context
 
@@ -22,7 +19,7 @@
 
 | Concern | Mechanism |
 |---|---|
-| Committer | Agent **user account** (`julieio-agent`), same as ADR-001 |
+| Committer | Agent **user account** (`julieio-goose`), separate from the dev container's `julieio-agent` ([ADR-001](./001-dev-container-agent-identity.md)) |
 | Commit verification | Role-specific **GPG** key registered with that account, signed at `git commit` ([ADR-014](./014-commit-signing.md)) |
 | Access — push + forge API | **GitHub App installation token**, minted per pod by the [token broker](../reference/token-broker.md), ≤ 1 hour |
 | Token scope | Downscoped per request to the pod's role and one repository |
@@ -55,9 +52,9 @@ As above.
 
 ### MVP / POC scope
 
-Partly built (2026-11-11). In the cluster, the coder commits as the agent account `@julieio-goose`, signs with its GPG key, and GitHub shows the commits as **Verified**.
+Built. Since 2026-11-11, the coder commits as the agent account `@julieio-goose`, signs with its GPG key, and GitHub shows the commits as **Verified**. Since 2026-11-20, every agent pod gets its GitHub token from the [token broker](../reference/token-broker.md), and pull requests are opened by the GitHub App as `flok-ai[bot]`; the temporary shared PAT is retired ([credential flow](../reference/credential-flow.md)).
 
-- **Not built:** the token broker and GitHub App tokens. Push and `gh` use a temporary PAT from Key Vault, shared by planner and coder ([credential flow](../reference/credential-flow.md)).
+- Roles built: planner, coder and reviewer (2026-11-29). There is no open-PR step: the coder opens the PR, so its token also has `pull_requests: write`. Permissions per role: [token broker](../reference/token-broker.md#initial-release).
 
 ## Alternatives considered
 
@@ -94,14 +91,14 @@ The requirement combines on-demand short-lived issuance, per-step repository/rol
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-11-20 | Token broker in use; shared PAT retired | Every agent pod gets a per-role, one-repository installation token. |
 | 2026-10-25 | Link signing rationale to ADR-014 | Native Git is retained after evaluating App commits, without relying on the unverified bot GPG-key claim. |
 | 2026-10-24 | Highlight short-lived per-step issuance and distinguish it from single-use/run binding | This lifecycle justifies managing the long-lived App key in a trusted broker; configurable PAT expiry alone does not supply the chosen issuance/scoping exchange. |
 | 2026-10-24 | Rename ADR to commits vs. GitHub tokens | Makes the separation between attribution/signing and access credentials discoverable by filename. |
 
 ## Open
 
-- **Signing key delivery** into pods — not designed.
-- **App name vs. owner.** "You cannot use the same name as an existing GitHub account, unless it is your own user or organization name" ([GitHub docs](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)). An App named `julieio-agent` must be registered **by the `julieio-agent` account itself**. Undecided: the agent account owns the App, or the developer's account owns it under a different name.
-- [identity.md](../reference/identity.md) lists App permissions without **Issues**; the planner needs it.
 - Broker availability: replicas + readiness, or mint in the workflow service before the pod starts.
 - Projected token `expirationSeconds` (min 600) vs. longest step.
+
+**Resolved:** signing key delivery (Key Vault through CSI, [ADR-014](./014-commit-signing.md)); App naming (PRs appear as `flok-ai[bot]`); the planner's **Issues** permission (in the broker's role mapping).

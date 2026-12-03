@@ -18,7 +18,7 @@
 | Models | Opus for interactive work | task-fit per step — Sonnet or Codex under consideration |
 | Gateway | — | **AI gateway** |
 
-- **Model per step.** One goose process cannot switch models mid-run, but each step is its own pod, so each gets its own model via `GOOSE_PROVIDER` / `GOOSE_MODEL`. Env vars override the baked `active_provider` in-container — confirmed in the [goose-container](../../spikes/goose-container/) and [goose-k8s-prep](../../spikes/goose-k8s-prep/) spikes.
+- **Model per step.** One goose process cannot switch models mid-run, but each step is its own pod, so each gets its own model via `GOOSE_PROVIDER` / `GOOSE_MODEL`. Env vars override the baked `active_provider` in-container — confirmed in the [goose-container](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-container) and [goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep) spikes.
 - The agent's GitHub identity is its own in both tiers; only the LLM billing differs.
 
 ### Target design
@@ -30,7 +30,8 @@
 ### MVP / POC scope
 
 - Dev container on subscription: in use.
-- AI gateway = **Vercel AI Gateway**. Working with an API key in spikes (`docker run`, not K8s). Spikes pass the key as env var `AI_GATEWAY_API_KEY` — not yet the target.
+- AI gateway = **Vercel AI Gateway**, used by every agent step in the cluster since the initial release (2026-11-11). The key is mounted as a file from Key Vault; the image entrypoint reads it and exports `AI_GATEWAY_API_KEY` for goose, so the "never env vars" target is not met yet.
+- Model per step: the workflow takes one model parameter per step (`planner_model`, `coder_model`, `reviewer_model`, `coder_fix_model`), chosen by the human developer at submit time. Each defaults to `openai/gpt-5.2-codex`.
 
 ## Alternatives considered
 
@@ -50,5 +51,4 @@
 
 ## Open
 
-- Who picks the model per step — workflow template, orchestrating agent, or human.
 - Don't verify a model swap by asking the model; check billing or goose config.

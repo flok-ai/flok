@@ -39,7 +39,7 @@
 
 **The harness tax:** the measured finding behind the name — the same model reaches similar success at up to 5× the cost depending on harness. Claude Code's initial context is over 10× Pi's. [^harnesstax]
 
-**Commits:** the agent commits itself, in small atomic commits. goose does not commit unless told to, so the recipe must say so. Today the [issue-to-pr recipe](../../spikes/goose-k8s-prep/recipes/issue-to-pr.yaml) asks for a commit referencing the issue — not yet for atomic commits.
+**Commits:** the agent commits itself, in small atomic commits. goose does not commit unless told to, so the recipe must say so. Today the [coder recipe](https://github.com/flok-ai/workflows/blob/main/recipes/coder.yaml) asks for signed commits of coherent changes — not yet for small atomic commits.
 
 ### Target design
 
@@ -47,7 +47,7 @@ As above.
 
 ### MVP / POC scope
 
-goose headless in a container, issue → PR, proven with `docker run` ([goose-k8s-prep](../../spikes/goose-k8s-prep/)).
+goose headless in agent pods, issue → PR, since the initial release (2026-11-11). First proven with `docker run` in the [goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep) spike. Recipes live in [flok-ai/workflows](https://github.com/flok-ai/workflows).
 
 ## Alternatives considered
 

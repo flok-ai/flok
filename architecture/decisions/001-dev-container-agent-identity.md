@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-20 · updated 2026-10-21
 - **Context:** **Dev containers** on the human developer's laptop, subscription-billed models. Cloud agents (K8s pods, API keys) are a separate decision, not covered here.
-- **Supersedes:** the local-tier "ED25519 key + deploy key + SSH signing" plan in [identity.md](../reference/identity.md#local-tier--bot-account--deploy-key)
+- **Supersedes:** the local-tier "ED25519 key + deploy key + SSH signing" plan in [identity.md](../reference/identity.md#how-this-came-about)
 
 ## Context
 
@@ -39,16 +39,16 @@ The difference to the cloud tier: there, no human prompt starts the run.
 | Commit verification | **GPG** Ed25519 signing key, no passphrase, 1-year expiry |
 | Delivery | Generated outside the container; mounted read-only at runtime, imported into the container's GnuPG home. Never baked into an image or committed. |
 
-Setup steps: [AGENTS.md → Git & GitHub Configuration](../../AGENTS.md#git--github-configuration).
+Setup steps: the `devcontainer-agent-setup` skill and [Git & GitHub workflow](../../.agents/shared/github-workflow.md#agent-identity-and-credentials).
 
 ### Target design
 
-- Agent-worked repos live in a **GitHub organization**, agents in their own **team**, so rulesets can bind agents without binding human collaborators.
+- Agent-worked repos live in a **GitHub organization** (done: `flok-ai`, 2026-11-20), agents in their own **team** (not yet), so rulesets can bind agents without binding human collaborators.
 - Token scope set: not yet defined.
 
 ### MVP / POC scope
 
-- Everything under the developer's personal account. **No org, no teams.**
+- The flok repositories are in the `flok-ai` organization since 2026-11-20; test repositories stay under the developer's personal account. **No teams.**
 - Agent account `julieio-agent`, collaborator with write role.
 - **Classic PAT**, including the `workflow` scope on purpose — agents author CI/CD, and adding or updating workflow files requires that scope. Granularity is not in the token but in the repository configuration.
 

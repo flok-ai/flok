@@ -1,13 +1,13 @@
 # ADR-009: Stop conditions — cap, green, human
 
-- **Status:** Accepted — partly built: deadlines only (2026-11-11)
+- **Status:** Accepted — partly built: deadlines (2026-11-11), one review round (2026-11-29)
 - **Date:** 2026-10-21 (decided 2026-10-20)
 - **Context:** Cloud tier, coder ↔ reviewer / QA loops ([ADR-004](./004-orchestration-argo-workflows.md)).
 
 ## Context
 
 - Loops cost money per pass. An unbounded loop is an unbounded bill.
-- Exit code 0 does not mean the task succeeded ([goose-k8s-prep](../../spikes/goose-k8s-prep/)).
+- Exit code 0 does not mean the task succeeded ([goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep)).
 
 ## Decision
 
@@ -33,7 +33,11 @@ As above.
 
 ### MVP / POC scope
 
-Partly built (2026-11-11): no loop yet, so no iteration cap or QA gate. Cost is bounded by `activeDeadlineSeconds` per step and per workflow, and, until 2026-11-29, by HMAC step tokens that expired 15 minutes after run creation. Since [ADR-017](./017-serviceaccount-caller-authentication.md) pod tokens refresh, so the deadlines are the only time-based cap.
+Partly built. Since 2026-11-29 the reviewer writes a verdict, and `changes_requested` runs one `coder-fix` step with no second review, so the iteration cap is effectively one round and there is no human escalation step yet. The `changes_requested` path has not run on the cluster yet ([workflows#31](https://github.com/flok-ai/workflows/issues/31)). No QA gate: the reviewer's verdict is a judgment call, not a test run.
+
+Cost is bounded by `activeDeadlineSeconds` per step and per workflow, and, until 2026-11-29, by HMAC step tokens that expired 15 minutes after run creation. Since [ADR-017](./017-serviceaccount-caller-authentication.md) pod tokens refresh, so the deadlines are the only time-based cap.
+
+Each step reports its exit code; a failed precondition (exit 78) and the time limit (exit 143) are recorded as failure causes, so a system failure is not counted as an agent failure.
 
 Verified: `goose run` exits 0 even when the model call fails. Each step therefore fails unless its outcome exists (an uploaded plan, an opened PR), consistent with "exit code 0 is not a success signal".
 

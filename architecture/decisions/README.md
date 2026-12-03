@@ -21,16 +21,16 @@ Sections:
 | [001](./001-dev-container-agent-identity.md) | Dev container agent identity — own account, classic PAT, GPG signing | Accepted |
 | [002](./002-isolation-levels.md) | Isolation levels — settings, dev container, K8s pod | Accepted |
 | [003](./003-platform-services-vs-agent-pods.md) | Platform services vs. agent pods — trust split | Accepted — built |
-| [004](./004-orchestration-argo-workflows.md) | Orchestration — Argo Workflows, one pod per agent step | Accepted — built, no review loop yet |
-| [005](./005-state-and-artifacts.md) | State and artifacts — workflow service DB + artifact service | Accepted — artifact service built; workflow service not built |
+| [004](./004-orchestration-argo-workflows.md) | Orchestration — Argo Workflows, one pod per agent step | Accepted — built; reviewer and one fix round |
+| [005](./005-state-and-artifacts.md) | State and artifacts — workflow service DB + artifact service | Accepted — artifact service, run and step reports built; webhook not built |
 | [006](./006-models-and-llm-access.md) | Models and LLM access — subscription on the laptop, API keys in the cloud | Accepted |
 | [007](./007-harness.md) | Harness — goose in the cloud, Claude Code / Codex on the laptop | Accepted |
 | [008](./008-scm-agnostic-cli-over-mcp.md) | SCM-agnostic tooling — Git and forge CLIs over MCP | Accepted |
-| [009](./009-stop-conditions.md) | Stop conditions — cap, green, human | Accepted — deadlines only |
-| [010](./010-agent-images.md) | Agent images — official goose base, skills baked, one image per role | Accepted — base pending measurement |
+| [009](./009-stop-conditions.md) | Stop conditions — cap, green, human | Accepted — deadlines, one review round |
+| [010](./010-agent-images.md) | Agent images — official goose base, skills baked, one image per role | Accepted — base built; role images not built |
 | [011](./011-skills-location.md) | Skills location — `.agents/skills/`, symlinked for Claude Code | Accepted |
 | [012](./012-agent-identity-commits-vs-github-tokens.md) | Agent identity — commits vs. GitHub tokens; short-lived per-step access | Accepted — built |
-| [013](./013-skills-distribution.md) | Skills distribution — baked for the POC, target left to the platform | Accepted |
+| [013](./013-skills-distribution.md) | Skills distribution — baked for the POC, target left to the platform | Accepted — not built yet |
 | [014](./014-commit-signing.md) | Commit signing — native Git with GPG | Accepted — built, one key for now |
 | [015](./015-sas-signing-and-local-identity.md) | SAS signing — user delegation keys, service principal for local development | Accepted |
 | [016](./016-hmac-caller-authentication.md) | Caller authentication — HMAC tokens for the first release, ServiceAccount deferred | Superseded by 017 (2026-11-29) |

@@ -5,7 +5,7 @@
 - Design notes for an autonomous-agent setup. **Documentation, not an app.**
 - Mostly markdown. Some Dockerfiles and diagrams.
 - Work-in-progress — contents change constantly. Optimize for fast scanning.
-- `architecture/` holds design docs, one topic per file. `spikes/` holds narrow experiments.
+- `architecture/` holds design docs, one topic per file. The early spikes were removed on 2026-10-22 and remain in the Git history.
 - **These notes justify a security boundary — wrong details are load-bearing.**
 
 ## Reading order

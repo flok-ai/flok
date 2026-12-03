@@ -39,19 +39,93 @@ Each component is built, versioned and deployed on its own.
 - **goose in a container** — working with `docker run`: issue in, PR out
 - **Cloud platform on AKS** — [cluster deployed](https://github.com/flok-ai/infrastructure), Argo Workflows installed, agent secrets from Key Vault through workload identity
 - **Platform services** — [deployed in the cluster](https://github.com/flok-ai/platform-services): create a run, pod authentication with ServiceAccount tokens (one credential per pod), artifact API with SAS URLs, Entra authentication to PostgreSQL
-- **Workflow** — [`foreman → planner → coder`](https://github.com/flok-ai/workflows) runs end to end with `argo submit` (or `make submit`): issue in, signed PR out
+- **Workflow** — [`foreman → planner → coder → reviewer`](https://github.com/flok-ai/workflows) runs end to end with `argo submit` (or `make submit-workflow`): issue in, signed and reviewed PR out. If the reviewer requests changes, one `coder-fix` round runs.
+- **Run data** — each step reports its timing, token usage, cost and transcript to platform services; an exit handler reports the run's status, duration, PR and failures.
+- **Evals** — first eval run by hand (2026-12-02): one task on a frozen copy of a real repository, graded by hidden tests.
 - **GitHub token broker** — [in use by the workflow](https://github.com/flok-ai/github-broker): each agent pod gets a just-in-time GitHub token scoped to its role and one repository. PRs are opened by the GitHub App; commits stay signed by the agent. No shared GitHub token is in use.
 
 ### Milestones
 
 - [x] **Initial release** (2026-11-11) — one issue end to end in the cluster: a planner writes a plan, a coder implements it and opens a signed PR, I review and merge.
 - [x] **Just-in-time credentials** (2026-11-20) — every component runs on short-lived, scoped credentials; the shared GitHub token is retired.
+- [ ] **Demo-able** (due 2026-12-18) — reviewer step, run data and a first eval are done; a read-only run viewer is next ([#35](https://github.com/flok-ai/flok/issues/35)).
 
-**Next:** better issue scoping and agent output quality, and saving agent session transcripts ([#30](https://github.com/flok-ai/flok/issues/30)).
+#### Current priorities
 
-**Later:** reviewer step, webhook trigger, role images with skills baked in.
+- **Next:** a read-only run viewer showing runs, steps, transcripts and cost.
+- **Later:** webhook trigger, review loops beyond one fix round, role images with skills baked in.
+
+### Example workflow run
+
+To save cost, the Kubernetes cluster doesn't run full time, so a webhook trigger isn't practical yet. Runs are submitted by hand instead:
+
+```bash
+make submit-workflow ACR=aisdlctb1fcr.azurecr.io REPOSITORY=julie-ng/flok-eval-target ISSUE=1
+```
+
+About three minutes later, the agents have planned, implemented and reviewed the change, and the pull request is open: [flok-eval-target#2](https://github.com/julie-ng/flok-eval-target/pull/2), including the reviewer's comment. Argo shows the run like this:
+
+```text
+Name:                initial-release-xd485
+Namespace:           agents
+ServiceAccount:      planner
+Status:              Succeeded
+Conditions:
+ PodRunning          False
+ Completed           True
+Created:             Wed Dec 02 14:37:56 +0100 (3 minutes ago)
+Started:             Wed Dec 02 14:37:57 +0100 (3 minutes ago)
+Finished:            Wed Dec 02 14:41:18 +0100 (now)
+Duration:            3 minutes 21 seconds
+Progress:            5/5
+ResourcesDuration:   23s*(1 cpu),4m22s*(100Mi memory)
+Parameters:
+  acr:               aisdlctb1fcr.azurecr.io
+  repository:        julie-ng/flok-eval-target
+  issue:             1
+  planner_model:     openai/gpt-5.2-codex
+  coder_model:       openai/gpt-5.2-codex
+  reviewer_model:    openai/gpt-5.2-codex
+  coder_fix_model:   openai/gpt-5.2-codex
+Output Parameters:
+  pr-url:            https://github.com/julie-ng/flok-eval-target/pull/2
+
+STEP                             TEMPLATE                   PODNAME                                        DURATION  MESSAGE
+ ✔ initial-release-xd485         initial-release
+ ├───✔ foreman                   foreman/foreman            initial-release-xd485-foreman-3991385265       12s
+ ├───✔ planner                   planner                    initial-release-xd485-planner-512095290        49s
+ ├───✔ coder                     coder                      initial-release-xd485-coder-4105192104         1m
+ ├───✔ reviewer                  reviewer                   initial-release-xd485-reviewer-703279583       25s
+ └───○ coder-fix                 coder-fix                                                                           when 'approve == changes_requested' evaluated false
+
+ ✔ initial-release-xd485.onExit  report-run
+ └───✔ run-reporter              run-reporter/run-reporter  initial-release-xd485-run-reporter-4148166333  4s
+```
+
+The reviewer approved, so the `coder-fix` step was skipped. After the last step, the exit handler reports the run's outcome to platform services.
+
+The workflow itself is still early and bare-bones. So far, the work has gone into the foundations: security first, cloud-native and built to scale.
 
 ## What's New?
+
+### 2026-12-02
+
+**Added**
+
+- **Reviewer step** (2026-11-29). A reviewer agent reads the plan and the PR and posts a comment review with a verdict. If it requests changes, the coder gets one fix round, without a second review. It can only comment: the GitHub App can't approve a PR it opened itself.
+- **Run data** (2026-11-30). Each step reports its timing, exit code, token usage and cost, and uploads its session transcript. An exit handler reports the run's status, duration, PR and failures. A failed precondition or a time limit is recorded as its own cause, so a system failure isn't counted against the agent.
+
+**Validated**
+
+- **First eval, by hand.** One task on a frozen copy of a real repository, graded by hidden tests: pass, in about 3 minutes, for $0.15.
+
+**Changed**
+
+- **Loosened the `main` rules one step.** Agents could neither push nor merge to `main`; now a pull request with one approval can be merged. The gap this opens is documented in [GitHub configuration](./architecture/reference/github-configuration.md#controls).
+
+**Learned**
+
+- **The coder didn't run its tests, and the reviewer approved anyway.** The hidden tests confirmed the code was right; the approval alone was no evidence of that.
 
 ### 2026-11-29
 
