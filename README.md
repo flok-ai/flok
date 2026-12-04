@@ -66,40 +66,40 @@ make submit-workflow ACR=aisdlctb1fcr.azurecr.io REPOSITORY=julie-ng/flok-eval-t
 About three minutes later, the agents have planned, implemented and reviewed the change, and the pull request is open: [flok-eval-target#2](https://github.com/julie-ng/flok-eval-target/pull/2), including the reviewer's comment. Argo shows the run like this:
 
 ```text
-Name:                initial-release-xd485
+Name:                initial-release-bf6qb
 Namespace:           agents
 ServiceAccount:      planner
 Status:              Succeeded
 Conditions:
  PodRunning          False
  Completed           True
-Created:             Wed Dec 02 14:37:56 +0100 (3 minutes ago)
-Started:             Wed Dec 02 14:37:57 +0100 (3 minutes ago)
-Finished:            Wed Dec 02 14:41:18 +0100 (now)
-Duration:            3 minutes 21 seconds
+Created:             Fri Dec 04 17:39:46 +0100 (12 minutes ago)
+Started:             Fri Dec 04 17:39:46 +0100 (12 minutes ago)
+Finished:            Fri Dec 04 17:51:58 +0100 (1 second ago)
+Duration:            12 minutes 12 seconds
 Progress:            5/5
-ResourcesDuration:   23s*(1 cpu),4m22s*(100Mi memory)
+ResourcesDuration:   22m7s*(100Mi memory),2m8s*(1 cpu)
 Parameters:
   acr:               aisdlctb1fcr.azurecr.io
-  repository:        julie-ng/flok-eval-target
-  issue:             1
+  repository:        flok-ai/infrastructure
+  issue:             47
   planner_model:     openai/gpt-5.2-codex
   coder_model:       openai/gpt-5.2-codex
   reviewer_model:    openai/gpt-5.2-codex
   coder_fix_model:   openai/gpt-5.2-codex
 Output Parameters:
-  pr-url:            https://github.com/julie-ng/flok-eval-target/pull/2
+  pr-url:            https://github.com/flok-ai/infrastructure/pull/65
 
-STEP                             TEMPLATE                   PODNAME                                        DURATION  MESSAGE
- ✔ initial-release-xd485         initial-release
- ├───✔ foreman                   foreman/foreman            initial-release-xd485-foreman-3991385265       12s
- ├───✔ planner                   planner                    initial-release-xd485-planner-512095290        49s
- ├───✔ coder                     coder                      initial-release-xd485-coder-4105192104         1m
- ├───✔ reviewer                  reviewer                   initial-release-xd485-reviewer-703279583       25s
- └───○ coder-fix                 coder-fix                                                                           when 'approve == changes_requested' evaluated false
+STEP                             TEMPLATE                   PODNAME                                       DURATION  MESSAGE
+ ✔ initial-release-bf6qb         initial-release
+ ├───✔ foreman                   foreman/foreman            initial-release-bf6qb-foreman-1115979559      12s
+ ├───✔ planner                   planner                    initial-release-bf6qb-planner-1846833548      2m
+ ├───✔ coder                     coder                      initial-release-bf6qb-coder-831089454         7m
+ ├───✔ reviewer                  reviewer                   initial-release-bf6qb-reviewer-870429893      40s
+ └───○ coder-fix                 coder-fix                                                                          when 'approve == changes_requested' evaluated false
 
- ✔ initial-release-xd485.onExit  report-run
- └───✔ run-reporter              run-reporter/run-reporter  initial-release-xd485-run-reporter-4148166333  4s
+ ✔ initial-release-bf6qb.onExit  report-run
+ └───✔ run-reporter              run-reporter/run-reporter  initial-release-bf6qb-run-reporter-613204215  4s
 ```
 
 The reviewer approved, so the `coder-fix` step was skipped. After the last step, the exit handler reports the run's outcome to platform services.
