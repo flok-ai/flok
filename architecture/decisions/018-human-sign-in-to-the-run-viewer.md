@@ -31,6 +31,7 @@
 - **GitHub sign-in:** GitHub OAuth through `nuxt-auth-utils` (`defineOAuthGitHubEventHandler`). The app requests **no scopes**. Without scopes, an OAuth token grants read-only access to public information, and flok only needs the user's identity.
 - **flok accounts:** a users table in platform services' database. Each row is matched on the **numeric GitHub user ID**, not the login, because logins can be renamed and a freed login can be claimed by someone else. **No sign-up path:** accounts are seeded in the database, not configured through an environment variable. A valid GitHub sign-in without a matching account is refused.
 - **Session:** flok's own **sealed cookie** (encrypted with a session password from Key Vault). The cookie holds the flok user, not GitHub's token. GitHub's access token is not stored.
+- **Account check at sign-in only.** Sign-in updates the account matched on the GitHub ID and refuses unknown IDs. Per request, only the session is checked. Same pattern as the human developer's Tally Split app ([sign-in handler](https://github.com/julie-ng/tally-split-ai/blob/main/server/api/auth/github.get.js), [request guard](https://github.com/julie-ng/tally-split-ai/blob/main/server/utils/guards/require-authentication.js)).
 - **Separation from agents (ADR-017):** agent API routes accept only ServiceAccount tokens. Viewer pages and their API routes accept only a user session. Neither accepts the other.
 - **Owner:** the OAuth app belongs to the `flok-ai` organization. Its client ID, client secret and the session password live in Key Vault and are mounted into platform services ([infrastructure#47](https://github.com/flok-ai/infrastructure/issues/47)).
 
@@ -62,13 +63,14 @@
 
 - Three new long-lived secrets in Key Vault: the OAuth client ID, the client secret and the session password.
 - A GitHub account is required to use the viewer.
-- The session cookie is stateless. A deleted account keeps its session until the cookie expires, unless the account is checked on every request.
+- The session cookie is stateless and the account is checked only at sign-in, so a deleted account keeps its session until the cookie expires.
 
 ## Open
 
-- Whether the account is checked on every request or only at sign-in. This decides how quickly deleting an account takes effect.
 - Callback URL and exposure ([infrastructure#48](https://github.com/flok-ai/infrastructure/issues/48)).
 - Authorization for flok resources, once there is more than one user: a separate decision.
+
+**Resolved 2026-12-04:** the account is checked at sign-in only (Target design).
 
 ## Verification
 
