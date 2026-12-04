@@ -37,6 +37,10 @@ Just as important as what it holds:
 
 Production secrets and deploys are meant to be reachable only after a human merges to `main`. There is one known gap — `workflow_dispatch` on `main` — covered in [GitHub configuration](./github-configuration.md#controls).
 
+## Humans signing in to flok
+
+Agents and humans use different GitHub apps. The GitHub App `flok-ai[bot]` acts as itself on GitHub resources, through the token broker. The run viewer signs humans in with a separate GitHub OAuth app that has no scopes: GitHub only proves who the person is. The person must already have a flok account, seeded in the database with no sign-up path, and the session is flok's own ([ADR-018](../decisions/018-human-sign-in-to-the-run-viewer.md), not built yet).
+
 ## How this came about
 
 - The first design used one SSH key for clone, push and signing.
@@ -47,6 +51,7 @@ Production secrets and deploys are meant to be reachable only after a human merg
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-12-04 | Viewer sign-in: GitHub OAuth app for authentication, flok's own accounts and session; separate from the agents' GitHub App. Authorization out of scope | [ADR-018](../decisions/018-human-sign-in-to-the-run-viewer.md) |
 | 2026-11-20 | Cloud tier on broker tokens; shared PAT retired | [Token broker](./token-broker.md) |
 | 2026-11-11 | Cloud tier built for the initial release: `julieio-goose` commits and signs in the coder pod; temporary PAT instead of the broker | [Credential flow](./credential-flow.md) |
 | 2026-11-07 | Agent roles read their long-lived secrets (AI gateway key, PAT, GPG key) through workload identity, one secret-scoped grant each | [ADR-003](../decisions/003-platform-services-vs-agent-pods.md#workload-identity-for-long-lived-secrets) |
