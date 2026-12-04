@@ -34,7 +34,7 @@ Each component is built, versioned and deployed on its own.
 
 ## Project Status
 
-- **Design** — [ADR-001 – 017](./architecture/decisions/) accepted
+- **Design** — [ADR-001 – 018](./architecture/decisions/) accepted
 - **Dev container agent** — working: own GitHub account, GPG-signed commits, unattended runs after a confirmed read-back ([ADR-001](./architecture/decisions/001-dev-container-agent-identity.md))
 - **goose in a container** — working with `docker run`: issue in, PR out
 - **Cloud platform on AKS** — [cluster deployed](https://github.com/flok-ai/infrastructure), Argo Workflows installed, agent secrets from Key Vault through workload identity
