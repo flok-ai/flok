@@ -9,6 +9,7 @@
 - Pods are stateless per task. State crosses agent boundaries only by explicit handoff.
 - Agent pods have no access to Azure resources[^agent-secrets] ([ADR-003](./003-platform-services-vs-agent-pods.md)).
 - Long-term goal: keep run data (logs, Markdown artifacts, screenshots) so agents can improve.
+- **Run data lives exclusively in platform services**, backed by its own PostgreSQL database (`workflow`) and its own storage account (`artifacts`). Argo's own resources (the Workflow objects, and any archive, offloading or artifact repository it could be given) need not outlive the run: everything worth keeping is tracked in platform services.
 
 ## Decision
 
