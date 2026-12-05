@@ -9,6 +9,7 @@
 - Pods are stateless per task. State crosses agent boundaries only by explicit handoff.
 - Agent pods have no access to Azure resources[^agent-secrets] ([ADR-003](./003-platform-services-vs-agent-pods.md)).
 - Long-term goal: keep run data (logs, Markdown artifacts, screenshots) so agents can improve.
+- **Run data lives exclusively in platform services**, backed by its own PostgreSQL database (`workflow`) and its own storage account (`artifacts`). Argo's own resources (the Workflow objects, and any archive, offloading or artifact repository it could be given) need not outlive the run: everything worth keeping is tracked in platform services.
 
 ## Decision
 
@@ -37,7 +38,7 @@ Partly built (2026-11-10), as one app: [platform services](https://github.com/fl
 
 - **Artifact service:** runs, steps and artifact metadata in PostgreSQL; bytes in Blob Storage through per-blob user delegation SAS ([ADR-015](./015-sas-signing-and-local-identity.md)). The planner writes `plan`; coder and reviewer read it. Every agent step uploads its own `transcript` (since 2026-11-30).
 - **Workflow service:** run creation (`POST /api/runs`) by the trusted `foreman` step. Since 2026-11-30, each step reports its timing, exit code, token usage and cost, and uploads its transcript as an artifact; an Argo exit handler reports the run's status, duration, PR URL and failures. Retries and the webhook are not built.
-- Argo keeps no archive, no artifact repository and no database; its storage account is unused.
+- Argo keeps no archive, no artifact repository and no database. Its storage account (`aisdlc{suffix}argo`) and the two Argo workload identities (`argo-workflow-controller-mi`, `argo-server-mi`) are unused and are removed in [infrastructure#70](https://github.com/flok-ai/infrastructure/issues/70).
 
 ## Alternatives considered
 
@@ -58,6 +59,7 @@ Partly built (2026-11-10), as one app: [platform services](https://github.com/fl
 
 | Date | Decision | Reasoning |
 |---|---|---|
+| 2026-12-05 | Argo gets no artifact storage and no workload identities | Argo's Helm values configure no archive, offloading or artifact repository, and no workflow uses Argo artifacts: plans and transcripts go through the artifact service into the `artifacts` account. The Argo storage account and the identities `argo-workflow-controller-mi` and `argo-server-mi` therefore serve nothing. They are removed in [infrastructure#70](https://github.com/flok-ai/infrastructure/issues/70); the Argo ServiceAccounts stay, since the controller runs as one. |
 | 2026-12-03 | Argo gets no database | The workflow archive and node status offloading were never enabled. Run history lives in platform services, filled by the step reports and the exit handler, and runs stay small. The unused database is dropped in [infrastructure#63](https://github.com/flok-ai/infrastructure/issues/63). |
 | 2026-10-23 | Clarify artifact service as HMAC validation and SAS issuance, with direct pod ↔ Blob transfers | Architect confirmed the intended meaning of access "through the artifact service"; artifact bytes do not pass through it. |
 
