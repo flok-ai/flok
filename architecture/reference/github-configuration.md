@@ -28,14 +28,14 @@ This is not a final design. The controls started at zero trust and loosen one st
 | # | Setting | Closes |
 |---|---|---|
 | 1 | Agent account = collaborator, **write** role. Never maintain or admin. | Changing rulesets, environments, secrets |
-| 2 | Ruleset on `main`: **require a pull request with one approval**, dismiss approvals when new commits are pushed, merge or squash only, signed commits, no force-push, no deletion. No bypass actors, so the rules bind the human developer too. | Agent code reaching `main` without an approved review |
-| 3 | Ruleset on branches: **create and delete** only for agent prefixes, e.g. `agent/`, `codex/`, `claude/`. Updates to existing branches are not restricted. No bypass actors. | Agent creating or deleting other people's branches |
+| 2 | Ruleset on `main`: **require a pull request with one approval**, dismiss approvals when new commits are pushed, merge or squash only, signed commits, no force-push, no deletion. Bypass: organization admin only, which is the human developer. The agent is not an admin, so the rules bind it. | Agent code reaching `main` without an approved review |
+| 3 | Ruleset on branches: **create and delete** only for agent prefixes, e.g. `agent/`, `codex/`, `claude/`. Updates to existing branches are not restricted. Bypass: organization admin only. | Agent creating or deleting other people's branches |
 | 4 | **No repository secrets.** | Path 1 — "Any user with write access to your repository has read access to all secrets configured in your repository." [^hardening] |
 | 5 | **Environment secrets only**, and every environment holding secrets has a **protection rule** — deployment branches limited to `main`. | Path 1 — jobs "can only access these secrets after any configured rules (for example, required reviewers) pass." [^environments] |
 | 6 | Production deploys run only through [Production environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Since 2026-11-29, each one has a protection rule that requires a human reviewer: the human developer. | Path 2 — an agent branch cannot satisfy the `main`-only rule, and a deployment from `main` waits for the human developer. |
 | 7 | Third-party deploy integrations build only for team members. | Path 2 outside Actions. Observed in testing: Vercel refused preview builds for commits by a user not in the Vercel team. |
 
-**Net effect:** production secrets and deploys are reachable only from `main` and only after the human developer approves the Production deployment. Code reaches `main` through a pull request with one approval.
+**Net effect:** production secrets and deploys are reachable only from `main` and only after the human developer approves the Production deployment. For the agent, code reaches `main` only through a pull request with one approval. The human developer, as organization admin, can bypass the ruleset.
 
 > [!IMPORTANT]
 > **Accepted gap in iteration 2: the agent can approve a pull request it didn't author, and then merge it.** An approval counts from any collaborator with write access except the PR's author. The agent account holds write, so it can approve a PR opened by another identity, for example `flok-ai[bot]`, and merge it without a human review. It can also merge its own PR once the human developer has approved it; pushing new commits after that dismisses the approval. Follows from GitHub's approval rules; not tested.
@@ -56,7 +56,7 @@ The first iteration assumed the agent could not be trusted with `main` at all:
 | 2 | Ruleset on `main`: **Restrict updates**. Bypass: admin only. A merge is an update, so the agent can neither push nor merge. "Require a pull request" alone is not enough — the PR "doesn't necessarily have to be approved, but it must be opened." [^available-rules] | Agent code reaching `main` without a human merge |
 | 3 | Ruleset on branches: create / update / delete only for agent prefixes. Bypass: admin only. | Agent touching other people's branches |
 
-Controls 1 and 4–7 were the same. Restricting updates applies to every user, not only the agent, so the human developer merged through the admin bypass. Iteration 2 replaces controls 2 and 3 and drops the bypass. The `aks-architect-ai` test repository still uses iteration 1.
+Controls 1 and 4–7 were the same. Restricting updates applies to every user, not only the agent, so the human developer merged through the admin bypass. Iteration 2 replaces controls 2 and 3 and keeps the admin bypass. The human developer no longer needs it to merge a reviewed agent PR; it is only for merging their own PRs and for direct pushes. The `aks-architect-ai` test repository still uses iteration 1.
 
 ## Pitfalls
 
@@ -73,7 +73,7 @@ Controls 1 and 4–7 were the same. Restricting updates applies to every user, n
 |---|---|---|
 | Owner | GitHub organization | the `flok-ai` organization since 2026-11-20; test repositories stay under the developer's personal account |
 | Plan | GitHub Enterprise | GitHub Free for the organization; public repositories get rulesets and environments |
-| Agent / human split | agents in their own **team**; rulesets (3) apply to that team, human collaborators create any branch | no teams; rulesets have no bypass actors and bind **every** collaborator, the human developer included — fine while the developer is the only human |
+| Agent / human split | agents in their own **team**; rulesets (3) apply to that team, human collaborators create any branch | no teams; the rulesets bind every collaborator except the organization admin, who can bypass them — fine while the developer is the only human |
 | Why | Bypass lists take repo roles, teams, GitHub Apps [^rulesets]. Humans and agents both hold write, so role alone cannot separate them. Teams require an organization. | — |
 
 ## Unverified
@@ -84,7 +84,7 @@ Controls 1 and 4–7 were the same. Restricting updates applies to every user, n
 
 | Date | Decision | Notes |
 |---|---|---|
-| 2026-12-02 | Iteration 2: `main` requires a pull request with one approval instead of restricting updates; branch rules restrict only creation and deletion | Loosen controls as confidence in the agents grows. Restricting updates blocked every user's changes to `main`, and the human developer merged only through the admin bypass; iteration 2 needs no bypass. Accepted gap: the agent can approve a PR it didn't author and merge it ([Controls](#current-iteration-2-since-2026-12-02)). [infrastructure `a815ac4`](https://github.com/flok-ai/infrastructure/commit/a815ac43709087fa87308409a0e227b7af8dbc3c) |
+| 2026-12-02 | Iteration 2: `main` requires a pull request with one approval instead of restricting updates; branch rules restrict only creation and deletion | Loosen controls as confidence in the agents grows. Restricting updates blocked every user's changes to `main`, and the human developer merged only through the admin bypass; iteration 2 keeps the admin bypass, but the human developer needs it only for their own PRs and direct pushes, not to merge reviewed agent PRs. Accepted gap: the agent can approve a PR it didn't author and merge it ([Controls](#current-iteration-2-since-2026-12-02)). [infrastructure `a815ac4`](https://github.com/flok-ai/infrastructure/commit/a815ac43709087fa87308409a0e227b7af8dbc3c) |
 | 2026-11-29 | Production environments require a human reviewer | Closes the `workflow_dispatch` path to production for image publishing; an agent dispatch waits and can't approve itself. |
 | 2026-10-21 | Least privilege on the repo, not the token | Role + rulesets + secret placement. The token is a classic PAT; granularity lives in the repo. [ADR-001](../decisions/001-dev-container-agent-identity.md) |
 | 2026-10-21 | Environment secrets only | Repo secrets are readable by every write collaborator, agents included. |
