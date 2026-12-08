@@ -41,6 +41,7 @@ Each component is built, versioned and deployed on its own.
 - **Platform services** — [deployed in the cluster](https://github.com/flok-ai/platform-services): create a run, pod authentication with ServiceAccount tokens (one credential per pod), artifact API with SAS URLs, Entra authentication to PostgreSQL
 - **Workflow** — [`foreman → planner → coder → reviewer`](https://github.com/flok-ai/workflows) runs end to end with `argo submit` (or `make submit-workflow`): issue in, signed and reviewed PR out. If the reviewer requests changes, one `coder-fix` round runs.
 - **Run data** — each step reports its timing, token usage, cost and transcript to platform services; an exit handler reports the run's status, duration, PR and failures.
+- **Run viewer** — a read-only view of runs, steps, transcripts and cost in platform services, with GitHub sign-in ([ADR-018](./architecture/decisions/018-human-sign-in-to-the-run-viewer.md)). Reached with `kubectl port-forward` for now.
 - **Evals** — first eval run by hand (2026-12-02): one task on a frozen copy of a real repository, graded by hidden tests.
 - **GitHub token broker** — [in use by the workflow](https://github.com/flok-ai/github-broker): each agent pod gets a just-in-time GitHub token scoped to its role and one repository. PRs are opened by the GitHub App; commits stay signed by the agent. No shared GitHub token is in use.
 
@@ -48,11 +49,11 @@ Each component is built, versioned and deployed on its own.
 
 - [x] **Initial release** (2026-11-11) — one issue end to end in the cluster: a planner writes a plan, a coder implements it and opens a signed PR, I review and merge.
 - [x] **Just-in-time credentials** (2026-11-20) — every component runs on short-lived, scoped credentials; the shared GitHub token is retired.
-- [ ] **Demo-able** (due 2026-12-18) — reviewer step, run data and a first eval are done; a read-only run viewer is next ([#35](https://github.com/flok-ai/flok/issues/35)).
+- [x] **Demo-able** (2026-12-08) — reviewer step, run data, a first eval and a read-only run viewer ([#35](https://github.com/flok-ai/flok/issues/35)).
 
 #### Current priorities
 
-- **Next:** a read-only run viewer showing runs, steps, transcripts and cost.
+- **Next:** measured quality: an eval set and a scorecard. Being planned.
 - **Later:** webhook trigger, review loops beyond one fix round, role images with skills baked in.
 
 ### Example workflow run
@@ -107,6 +108,16 @@ The reviewer approved, so the `coder-fix` step was skipped. After the last step,
 The workflow itself is still early and bare-bones. So far, the work has gone into the foundations: security first, cloud-native and built to scale.
 
 ## What's New?
+
+### 2026-12-08
+
+**Added**
+
+- **Run viewer.** Runs, steps, transcripts and cost per step, read-only, behind GitHub sign-in. Reached with `kubectl port-forward`; no public URL yet.
+
+**Fixed**
+
+- **Prompt caching for Claude models.** Claude runs through the AI gateway were billed at the uncached price. A custom goose provider now turns on the gateway's caching. In the verification run, the planner read 89% and the coder 95% of their input from cache ([workflows#38](https://github.com/flok-ai/workflows/issues/38)).
 
 ### 2026-12-02
 
