@@ -32,6 +32,10 @@
 - Dev container on subscription: in use.
 - AI gateway = **Vercel AI Gateway**, used by every agent step in the cluster since the initial release (2026-11-11). The key is mounted as a file from Key Vault; the image entrypoint reads it and exports `AI_GATEWAY_API_KEY` for goose, so the "never env vars" target is not met yet.
 - Model per step: the workflow takes one model parameter per step (`planner_model`, `coder_model`, `reviewer_model`, `coder_fix_model`), chosen by the human developer at submit time. Each defaults to `openai/gpt-5.2-codex`.
+- Prompt caching for Claude models ([workflows#38](https://github.com/flok-ai/workflows/issues/38)): every step uses the custom goose provider `vercel_ai_gateway_cached`, delivered as a ConfigMap from [flok-ai/workflows](https://github.com/flok-ai/workflows). goose sends no cache markers through the built-in `vercel_ai_gateway`.
+  - The provider lists every model in use with its `context_limit`. goose resolves the limit by provider name, so it assumes 128k for an unlisted model under the custom name.
+  - Claude entries add Vercel's `caching: "auto"` option. OpenAI models cache on their own.
+  - Verified 2026-12-08 on a small run: the Claude Sonnet 5 planner and coder read 89% and 95% of their input from cache, and the Codex reviewer still reported cache reads.
 
 ## Alternatives considered
 
@@ -48,6 +52,7 @@
 |---|---|
 | Laptop agent borrows the developer's LLM subscription | GitHub identity stays separate. |
 | POC gateway (Vercel) is outside the VNet | Credits and easy provider swapping. Not the enterprise answer — see Target design. |
+| Caching and context limits depend on a model list | A model missing from the custom provider runs with a 128k context limit; a Claude model also runs without caching. Neither fails. Add each new model when it is first used. |
 
 ## Open
 
