@@ -7,12 +7,13 @@
 ## Context
 
 - Each agent step is its own container ([ADR-004](./004-orchestration-argo-workflows.md)); roles differ mainly in skills.
-- Config is baked, secrets arrive at runtime — established in the spikes.
+- The spikes baked goose's `config.yaml` into the image. Since 2026-10-22 the image carries no goose config: the workflow supplies provider, model and recipes, and secrets arrive as mounted files.
 
 ## Decision
 
 - **Base image:** prefer the **official goose image** (`ghcr.io/aaif-goose/goose`), tag-pinned, **if it makes the image smaller**.
-- Base adds: Python environments, `jq`, `gh`, `glab`, recipes.
+- Base adds: Python environments, `jq`, `gh`, `glab`.
+- **No goose config in the image.** `GOOSE_PROVIDER` and `GOOSE_MODEL` come from the workflow per step ([ADR-006](./006-models-and-llm-access.md)); task recipes are mounted by the workflow. A config or recipe change needs no image rebuild.
 - **Role images inherit from the base**, differing only in which skills are copied in, plus labels.
 - Skills: how they get into the image is [ADR-013](./013-skills-distribution.md) — baked for the POC, target left to the platform.
 - `CMD` is `bash`; the base image's `goose` `ENTRYPOINT` is reset.
@@ -25,7 +26,8 @@ As above, published per role.
 ### MVP / POC scope
 
 - Skills baked into images, one image per role ([ADR-013](./013-skills-distribution.md)).
-- One image, `agent-base` in [flok-ai/agent-images](https://github.com/flok-ai/agent-images), on `ghcr.io/aaif-goose/goose:v1.48.0`, pinned by digest. Every role runs it; no role images and no baked skills yet.
+- One image, `agent-base` in [flok-ai/agent-images](https://github.com/flok-ai/agent-images), on `ghcr.io/aaif-goose/goose:v1.61.1` (since 2026-12-04, before that `v1.48.0`), pinned by digest. Every role runs it; no role images and no baked skills yet.
+- Task recipes come from the `initial-release-recipes` ConfigMap in [flok-ai/workflows](https://github.com/flok-ai/workflows), mounted per step. The image ships only an optional smoke recipe.
 - `glab` is not installed: the platform is GitHub only for now.
 
 ## What the size claim rests on
@@ -58,3 +60,10 @@ First measured in the [goose-k8s-prep](https://github.com/flok-ai/flok/tree/b162
 | Large images | Coding agents are hefty; layers cache per node after first pull. |
 | Skill change = image rebuild | The price of no runtime version management. |
 | Official base user is `goose`, uid 1000 | Not renamable via `ARG`; uid matches the pod `securityContext`. |
+
+## Decision log
+
+| Date | Decision | Reasoning |
+|---|---|---|
+| 2026-12-04 | Base upgraded to `goose:v1.61.1` | Dependency upgrade in [agent-images](https://github.com/flok-ai/agent-images) ([`ae4da86`](https://github.com/flok-ai/agent-images/commit/ae4da86)). |
+| 2026-10-22 | No goose config baked into the image | Environment variables select provider and model per step, so one image serves every role and model. Verified offline in the agent-images checks: routing works without a config file. Replaces the spikes' baked `config.yaml`. |
