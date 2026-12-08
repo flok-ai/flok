@@ -99,25 +99,15 @@ curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download
 
 ### goose provider config
 
-`~/.config/goose/config.yaml`. Bake it into the image — no `goose configure`, no interactive prompts.
+No `~/.config/goose/config.yaml` in the image, no `goose configure`, no interactive prompts ([ADR-010](../decisions/010-agent-images.md)). The workflow template sets `GOOSE_PROVIDER` and `GOOSE_MODEL` for each step.
 
-The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-access.md)). For the POC that is Vercel AI Gateway, shown below.
-
-```yaml
-providers:
-  vercel_ai_gateway:
-    enabled: true
-    model: openai/gpt-5-mini
-    configured: true
-active_provider: vercel_ai_gateway
-GOOSE_TELEMETRY_ENABLED: false
-GOOSE_THINKING_EFFORT: medium
-```
+The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-access.md)). For the POC that is Vercel AI Gateway.
 
 - Provider slug is `vercel_ai_gateway` — not guessable, comes from the [declarative JSON](https://goose-docs.ai/docs/guides/providers/#vercel-ai-gateway).
 - Model strings are `creator/model-name`.
 - API key via env: `AI_GATEWAY_API_KEY`. In the cluster the key is mounted as a file from Key Vault and the image entrypoint exports it. Target: goose reads the file directly ([ADR-006](../decisions/006-models-and-llm-access.md)).
-- `GOOSE_PROVIDER` / `GOOSE_MODEL` env vars override the file. ✅ Verified in-container 2026-08-30 — a bogus `GOOSE_PROVIDER` beat the baked `active_provider` and errored with "No model configured."
+- Environment-only routing, without a config file, is verified offline by the [agent-images](https://github.com/flok-ai/agent-images) checks.
+- The spikes baked a `config.yaml`; `GOOSE_PROVIDER` / `GOOSE_MODEL` override it. ✅ Verified in-container 2026-08-30 — a bogus `GOOSE_PROVIDER` beat the baked `active_provider` and errored with "No model configured."
 
 > [!Tip]
 > See [identity.md](./identity.md) for auth and credential handling.
@@ -132,12 +122,13 @@ GOOSE_THINKING_EFFORT: medium
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-10-22 | Config | Not baked. Env vars from the workflow select provider and model; recipes are mounted. Replaces the 2026-10-19 decision. [ADR-010](../decisions/010-agent-images.md) |
 | 2026-10-21 | Invocation | `goose run --recipe` per agent step. ACP available but not needed. [ADR-007](../decisions/007-harness.md) |
 | 2026-10-21 | AuthN (cloud) | API keys via an AI gateway, vendor-agnostic. [ADR-006](../decisions/006-models-and-llm-access.md) |
 | 2026-10-21 | AuthN (local goose testing) | Either API key, or Claude subscription via ACP. The dev container agent itself is Claude Code / Codex. [ADR-007](../decisions/007-harness.md) |
 | 2026-10-21 | Skills location | goose reads `.agents/skills/` and `AGENTS.md` natively. [ADR-011](../decisions/011-skills-location.md) |
 | 2026-10-20 | Sidecar | None. ACP is native to the goose binary. [ADR-004](../decisions/004-orchestration-argo-workflows.md) |
-| 2026-10-19 | Config | Baked into the image at `~/.config/goose/config.yaml`. No interactive setup. [ADR-010](../decisions/010-agent-images.md) |
+| 2026-10-19 | Config | ~~Baked into the image at `~/.config/goose/config.yaml`.~~ Replaced 2026-10-22. No interactive setup. [ADR-010](../decisions/010-agent-images.md) |
 | 2026-09-04 | Harness | goose. Model-agnostic, headless, AAIF-governed — a thin harness. [ADR-007](../decisions/007-harness.md) |
 
 ### Accepted Trade-Offs
