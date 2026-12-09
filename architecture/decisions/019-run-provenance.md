@@ -23,8 +23,8 @@
 | Workflow type | run | `initial-release` | Literal foreman argument, written by `make update-workflow` from the template's `metadata.name` |
 | Workflows version | run | `v0.3.1-2-g1a2b3c4` | `git describe --tags --always --dirty`, written by `make update-workflow` as a literal foreman argument |
 | Turn caps | run | `{"planner": 60, "coder": 150, …}` | Submit parameters (`planner_max_turns` etc.), sent by the foreman like the models |
-| Agent image (declared) | step | `agent-base:v0.4.0` | Pod annotation `flok-ai.com/agent-image`, written into the template by `make update-workflow` |
-| Image ID (observed) | step | `<acr>/agent-base@sha256:…` | Pod status `containerStatuses[main].imageID`, set by the kubelet |
+| Agent image (declared) | step | `agent-base:0.4.0` | Pod annotation `flok-ai.com/agent-image`, written into the template by `make update-workflow` |
+| Agent image ID (observed) | step | `<acr>/agent-base@sha256:…` | Pod status `containerStatuses[main].imageID`, set by the kubelet |
 
 ### Workflows version
 
@@ -62,18 +62,21 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  release["agent-images<br/>release v0.4.0"] -- "CI push" --> acr[("ACR<br/>agent-base:v0.4.0<br/>immutable tag")]
-  pin["workflows repo<br/>pinned version v0.4.0<br/>(bumped by a PR)"] --> resolve["make resolve-versions<br/>tag → digest"]
+  release["agent-images<br/>release v0.4.0"] -- "CI push" --> acr[("ACR<br/>agent-base:0.4.0<br/>immutable tag")]
+  pin["workflows repo<br/>agent-images.versions.yaml<br/>image and tag per step<br/>(bumped by a PR)"] --> resolve["make resolve-versions<br/>tag → digest"]
   acr -- "digest" --> resolve
   resolve --> apply["make update-workflow"]
-  apply -- "kubectl apply" --> pod["step pod<br/>image: agent-base:v0.4.0@sha256:…<br/>annotation flok-ai.com/agent-image"]
+  apply -- "kubectl apply" --> pod["step pod<br/>image: agent-base:0.4.0@sha256:…<br/>annotation flok-ai.com/agent-image"]
   pod -- "annotation (declared)" --> steps[("platform services<br/>steps")]
   pod -- "status imageID (observed)" --> steps
 ```
 
-- **Pinned in a commit.** The image version is a value in the workflows repository. A new agent-images release needs a PR that bumps it, so Git shows which image each workflows version meant to run.
-- **Tag and digest in the template.** `make resolve-versions` resolves the pinned tag to its digest; `make update-workflow` writes `agent-base:v0.4.0@sha256:…`. The kubelet pulls by digest.
-- **Declared and observed.** The annotation says which release was meant; the pod status says which image ran. Platform services read both from the live pod at step report time. If they ever disagree, the mismatch is visible.
+- **Pinned in a commit, per step.** `agent-images.versions.yaml` in the workflows repository sets an image and tag for each step, keyed like the models (`planner`, `coder`, `reviewer`, `coder-fix`), with `defaults` for steps that set neither. Comments in the file say what it holds and how it is bumped. A new agent-images release needs a PR that bumps it, so Git shows which images each workflows version meant to run.
+- **ACR tags, not release names.** The file holds the tag as it exists in ACR. ACR tags drop the release's `v`: release `v0.4.0` is `agent-base:0.4.0`.
+- **The workflows version identifies the images.** The file is committed, so the workflows version points to exactly one set of images. The dependency runs one way: workflows pins agent-images, and agent-images releases without knowing about workflows.
+- **Never visible to flok users.** The image an agent pod runs is a security boundary and belongs to the platform operator. Target repositories and their `.flok/` configuration ([flok#39](https://github.com/flok-ai/flok/issues/39)) can't set it.
+- **Tag and digest in the template.** `make resolve-versions` resolves each step's tag to its digest; `make update-workflow` writes `agent-base:0.4.0@sha256:…` into that step and fails if any agent step is left unstamped. The kubelet pulls by digest.
+- **Declared and observed.** The annotation says which image was meant; the pod status says which image ran. Platform services read both from the live pod at step report time. If they ever disagree, the mismatch is visible. The workflows version alone isn't enough: `-dirty` applies don't identify a committed file, and a per-step value can be queried without Git.
 - **Per step.** [ADR-010](./010-agent-images.md) plans one image per role, so the image belongs on the step's pod, next to the model.
 - **Registry at apply time.** Resolving the digest binds a registry, so `acr` moves from a submit parameter to a `make update-workflow` setting.
 
@@ -94,6 +97,9 @@ Not built. Split into sub-issues of [platform-services#104](https://github.com/f
 | The pod reports its image digest | Self-reported; the kubelet's value can't be misreported. |
 | Platform services resolve the digest to a release in ACR | Needs a new registry credential for platform services. A digest can carry several tags or none. Pinning makes the lookup unnecessary. |
 | `make` picks the highest semver tag in ACR | A new image release silently changes the next apply, and Git doesn't record which image was meant. |
+| One version for every step, in a file of its own | Can't give steps different images, and a bare version string says nothing about what it is or how it is bumped. First built this way in [workflows PR #48](https://github.com/flok-ai/workflows/pull/48). |
+| A Kustomize `images` entry | Likely won't match the image string in a WorkflowTemplate (a custom resource, with the registry as an Argo expression). |
+| The image in each goose recipe | goose reads the recipe inside the pod; the image is set on the pod before goose starts. |
 | Image name and version as separate annotations | Little gain. `name:tag` is one familiar value, and a query by version is a string match. |
 | Hash of the rendered bundle | Covers uncommitted applies, which don't happen in this workflow. `-dirty` is enough. |
 
@@ -113,7 +119,3 @@ Not built. Split into sub-issues of [platform-services#104](https://github.com/f
 | Null for templates applied without `make update-workflow` | The template applied before this ships, or a plain `kubectl apply`. Existing runs stay null. |
 | `make update-workflow` needs ACR access | Runs on the human developer's laptop with an Azure login. |
 | The declared image is set by the template author | Same trust as the model annotation and the node ID ([ADR-017](./017-serviceaccount-caller-authentication.md#accepted-trade-offs)). The observed image ID is the check. |
-
-## Open
-
-- Which file in the workflows repository holds the pinned image version, read by `make resolve-versions`. Leaning towards a small file of its own: a Kustomize `images` entry likely won't match the image string in a WorkflowTemplate (a custom resource, with the registry as an Argo expression). Decided in the workflows sub-issue.

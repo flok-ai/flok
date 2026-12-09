@@ -124,8 +124,8 @@ One per agent pod, created on its first call ([ADR-017](../decisions/017-service
 | `node_id` | `initial-release-swlnk-206691202` | Kubernetes | Pod annotation `workflows.argoproj.io/node-id`. A template can override it ([ADR-017](../decisions/017-serviceaccount-caller-authentication.md#accepted-trade-offs)). |
 | `role` | `coder` | Kubernetes | The pod's ServiceAccount. `coder-fix` runs as `coder`. |
 | `model` | `anthropic/claude-sonnet-5` | Template + submit parameter | Pod annotation `flok-ai.com/model`, read from the live pod |
-| `agent_image` *(planned)* | `agent-base:v0.4.0` | Template | Pod annotation `flok-ai.com/agent-image`, pinned in the workflows repo |
-| `image_id` *(planned)* | `<acr>/agent-base@sha256:…` | Kubernetes | The pod status `containerStatuses[main].imageID`, set by the kubelet |
+| `agent_image` *(planned)* | `agent-base:0.4.0` | Template | Pod annotation `flok-ai.com/agent-image`, pinned per step in the workflows repo's `agent-images.versions.yaml` |
+| `agent_image_id` *(planned)* | `<acr>/agent-base@sha256:…` | Kubernetes | The pod status `containerStatuses[main].imageID`, set by the kubelet |
 | `started_at`, `finished_at` | timestamps | Agent pod | Step report |
 | `exit_code` | `1` | Agent pod | Step report |
 | `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_write_input_tokens` | `1200` | Agent pod | Step report, from goose's `accumulated_usage` |
