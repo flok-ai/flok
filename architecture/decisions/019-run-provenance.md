@@ -6,7 +6,7 @@
 
 ## Context
 
-- Milestone III compares eval results across recipe and image changes ([flok#58](https://github.com/flok-ai/flok/issues/58)). A better score is only meaningful if the run records what changed.
+- [Milestone III](https://github.com/flok-ai/flok/issues/58) compares eval results across recipe and image changes. A better score is only meaningful if the run records what changed.
 - Before this decision, a run recorded the model per step and nothing about the recipes, templates or image ([run data](../reference/run-data.md)).
 - Before this decision, the templates ran `agent-base:latest`. The tag says nothing about which image ran, and it moves with every push.
 - Recipes, templates and the goose provider config reach the cluster through `make update-workflow` from [flok-ai/workflows](https://github.com/flok-ai/workflows). Nothing records which commit was applied.
