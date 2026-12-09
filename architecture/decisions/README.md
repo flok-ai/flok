@@ -36,4 +36,4 @@ Sections:
 | [016](./016-hmac-caller-authentication.md) | Caller authentication — HMAC tokens for the first release, ServiceAccount deferred | Superseded by 017 (2026-11-29) |
 | [017](./017-serviceaccount-caller-authentication.md) | Caller authentication — ServiceAccount tokens, one step record per pod | Accepted — built |
 | [018](./018-human-sign-in-to-the-run-viewer.md) | Human sign-in to the run viewer — authentication with GitHub, flok's own accounts and session | Accepted — not built |
-| [019](./019-run-provenance.md) | Run provenance — workflows version, turn caps and agent image recorded per run and step | Proposed |
+| [019](./019-run-provenance.md) | Run provenance — workflows version, turn caps and agent image recorded per run and step | Accepted — built |

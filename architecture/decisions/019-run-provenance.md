@@ -1,14 +1,14 @@
 # ADR-019: Run provenance — workflows version, turn caps and agent image recorded per run and step
 
-- **Status:** Proposed
+- **Status:** Accepted — built (verified 2026-12-09, [platform-services#104](https://github.com/flok-ai/platform-services/issues/104))
 - **Date:** 2026-12-09
 - **Context:** Cloud tier. What platform services record about the code and image a run executed. Tracked in [platform-services#104](https://github.com/flok-ai/platform-services/issues/104).
 
 ## Context
 
 - Milestone III compares eval results across recipe and image changes ([flok#58](https://github.com/flok-ai/flok/issues/58)). A better score is only meaningful if the run records what changed.
-- Today a run records the model per step and nothing about the recipes, templates or image ([run data](../reference/run-data.md)).
-- The templates run `agent-base:latest`. The tag says nothing about which image ran, and it moves with every push.
+- Before this decision, a run recorded the model per step and nothing about the recipes, templates or image ([run data](../reference/run-data.md)).
+- Before this decision, the templates ran `agent-base:latest`. The tag says nothing about which image ran, and it moves with every push.
 - Recipes, templates and the goose provider config reach the cluster through `make update-workflow` from [flok-ai/workflows](https://github.com/flok-ai/workflows). Nothing records which commit was applied.
 - The human developer applies the workflows repository only after its changes are merged to `main`.
 - [ADR-017](./017-serviceaccount-caller-authentication.md): a submitter must not be able to change what a run claims about itself. The workflow type is a literal foreman argument for that reason. Reading a Workflow label from inside the template failed on Argo v4.1.6: an expression can't index flat keys with dots and slashes.
@@ -86,7 +86,12 @@ As above. Policy that rejects images without a digest at admission is out of sco
 
 ### MVP / POC scope
 
-Not built. Split into sub-issues of [platform-services#104](https://github.com/flok-ai/platform-services/issues/104): platform services (columns, reading the pod, the create-run fields, the run viewer) and workflows (the `make update-workflow` stamps, the image pin, the foreman payload with version and turn caps).
+Built in two sub-issues of [platform-services#104](https://github.com/flok-ai/platform-services/issues/104):
+
+- [platform-services#110](https://github.com/flok-ai/platform-services/issues/110): columns, reading the pod, the create-run fields, the run viewer. Deployed first.
+- [workflows#47](https://github.com/flok-ai/workflows/issues/47): `agent-images.versions.yaml`, `make resolve-versions`, the stamps and pre-apply check in `make update-workflow`, the foreman payload with version and turn caps.
+
+Verified on 2026-12-09 with one run capped at 2 planner turns: the run viewer showed the workflows version, all four turn caps, `agent-base:0.4.0` on the planner step, and the digest that `make update-workflow` stamped.
 
 ## Alternatives considered
 
