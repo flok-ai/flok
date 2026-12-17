@@ -55,9 +55,9 @@ Decided 2026-12-15. Two trusted steps need read access to GitHub for work that i
 | `foreman` | contents: read, issues: read | Checking that no `agent/<issue>-` branch exists before any agent pod starts ([workflows#56](https://github.com/flok-ai/workflows/issues/56)); the issue title and body for its TL;DR ([workflows#52](https://github.com/flok-ai/workflows/issues/52)) |
 | `run-reporter` | pull requests: read | The pull request title and body ([workflows#55](https://github.com/flok-ai/workflows/issues/55)) |
 
-- **Why through the broker:** same issuance as for agent pods: short-lived, one repository, scoped to the ServiceAccount's role, App key only in the broker. Both pods already have their own ServiceAccount and a `platform-services` token, so the broker identifies them the same way.
+- **Why through the broker:** the broker is the single place where GitHub access is issued, so its role map stays the one list of who can read or write what. Platform services and the steps don't issue or hold GitHub access of their own. The tokens are the same as for agent pods: short-lived, one repository, scoped to the ServiceAccount's role, App key only in the broker.
 - **Why these steps may hold GitHub access:** both run only flok's own code. No model drives them and they run no agent-written code.
-- **Why not in the planner:** the branch check ran in the planner step. A rerun on an existing branch then showed as a failed planning step, and an agent pod started with its GitHub and gateway credentials only to make one API call. The check belongs to the run, not to the planning.
+- **The branch check moves out of the planner step.** It checks the run, not the planning, and it needs no agent pod.
 - **Read-only, no write permissions.** Neither role can push, comment or open a pull request.
 - **Each pod needs the `flok-ai.com/repo` annotation,** set from the run's `repository` parameter as for agent pods. The broker still rejects any repository outside its allowlist.
 - **The foreman no longer talks only to platform services.** [ADR-017](./017-serviceaccount-caller-authentication.md) and [ADR-003](./003-platform-services-vs-agent-pods.md) still hold: the foreman is the only role that creates runs, and agent pods never do.
@@ -85,8 +85,6 @@ The requirement combines on-demand short-lived issuance, per-step repository/rol
 | App commits via API (auto-signed) | Evaluated in ADR-014; native Git retained for clean rebases, portability and less custom publication behavior. |
 | App private key mounted in the pod | Can mint short-lived tokens, but exposes long-lived issuance authority to untrusted code. Keeping that authority in the broker is part of the requirement. |
 | Codex / claude.ai GitHub connectors | OAuth as the developer — commits attributed to them. |
-| Platform services reads GitHub for the foreman and the run reporter | Adds a second issuer of GitHub access beside the broker, or gives the workflow service its own GitHub credential. The broker already issues read-only, one-repository tokens. |
-| Run the foreman or the run reporter as an existing agent ServiceAccount (`planner`, `reviewer`) | The ServiceAccount also sets the identity at platform services, and the foreman must stay the only role that creates runs. The `reviewer` role carries `pull_requests: write`. |
 | Cloud vault per-run secrets | Needs per-pod cloud identity; vaults not built for per-run churn. See token-broker.md. |
 
 ## Consequences
