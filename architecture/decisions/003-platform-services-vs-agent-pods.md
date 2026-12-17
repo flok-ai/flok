@@ -98,6 +98,7 @@ Built for the initial release (2026-11-11). See the [credential flow](../referen
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-12-15 | Trusted workflow steps (`foreman`, `run-reporter`) get read-only GitHub tokens from the broker | The trust split is unchanged: they run only flok's own code, and the foreman is still the only role that creates runs. [ADR-012](./012-agent-identity-commits-vs-github-tokens.md#trusted-workflow-steps-read-github-through-the-broker). |
 | 2026-11-29 | Agent → platform services: ServiceAccount tokens replace HMAC step tokens | [ADR-017](./017-serviceaccount-caller-authentication.md): no credential reuse between pods, one step record per pod; `foreman` no longer delivers per-run Secrets. Planner and coder no longer hold a PAT (broker since 2026-11-20). |
 | 2026-11-07 | Generalize the exception: planner and coder read the long-lived secrets they need (AI gateway key, PAT, signing key) through workload identity, one secret-scoped grant each | Same reasoning as the signing key: the secret is in the pod regardless. Simpler than copying values into Kubernetes Secrets. Granular grants in infrastructure code instead of blanket denial. |
 | 2026-11-05 | Committing roles get a workload identity that can read only the signing key | Signing grants no access; the key is in the pod regardless. The CSI add-on identity would expose the key to every node pool. |

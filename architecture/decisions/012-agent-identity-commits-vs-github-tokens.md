@@ -1,6 +1,6 @@
 # ADR-012: Agent identity — commits vs. GitHub tokens
 
-- **Status:** Accepted — built: commits and signing (2026-11-11), token broker (2026-11-20)
+- **Status:** Accepted — built: commits and signing (2026-11-11), token broker (2026-11-20). Read-only broker roles for trusted workflow steps: decided 2026-12-15, not built.
 - **Date:** 2026-10-21
 - **Context:** Cloud tier (Level 2, K8s pods), no human starts the run. Dev container identity is [ADR-001](./001-dev-container-agent-identity.md).
 
@@ -46,6 +46,23 @@ The App needs the union of these.
 
 **GitLab:** Project Access Tokens. No equivalent to per-request downscoping; the gain is "not a human's personal token".
 
+### Trusted workflow steps read GitHub through the broker
+
+Decided 2026-12-15. Two trusted steps need read access to GitHub for work that is deterministic and needs no model. They get it from the broker, like agent pods, with read-only roles.
+
+| ServiceAccount | Token permissions | Needed for |
+|---|---|---|
+| `foreman` | contents: read, issues: read | Checking that no `agent/<issue>-` branch exists before any agent pod starts ([workflows#56](https://github.com/flok-ai/workflows/issues/56)); the issue title and body for its TL;DR ([workflows#52](https://github.com/flok-ai/workflows/issues/52)) |
+| `run-reporter` | pull requests: read | The pull request title and body ([workflows#55](https://github.com/flok-ai/workflows/issues/55)) |
+
+- **Why through the broker:** same issuance as for agent pods: short-lived, one repository, scoped to the ServiceAccount's role, App key only in the broker. Both pods already have their own ServiceAccount and a `platform-services` token, so the broker identifies them the same way.
+- **Why these steps may hold GitHub access:** both run only flok's own code. No model drives them and they run no agent-written code.
+- **Why not in the planner:** the branch check ran in the planner step. A rerun on an existing branch then showed as a failed planning step, and an agent pod started with its GitHub and gateway credentials only to make one API call. The check belongs to the run, not to the planning.
+- **Read-only, no write permissions.** Neither role can push, comment or open a pull request.
+- **Each pod needs the `flok-ai.com/repo` annotation,** set from the run's `repository` parameter as for agent pods. The broker still rejects any repository outside its allowlist.
+- **The foreman no longer talks only to platform services.** [ADR-017](./017-serviceaccount-caller-authentication.md) and [ADR-003](./003-platform-services-vs-agent-pods.md) still hold: the foreman is the only role that creates runs, and agent pods never do.
+- **Status:** the roles are in [github-broker#49](https://github.com/flok-ai/github-broker/issues/49). The workflows that call them are not built. Update the [token broker](../reference/token-broker.md) and [credential flow](../reference/credential-flow.md) references when they are.
+
 ### Target design
 
 As above.
@@ -68,6 +85,8 @@ The requirement combines on-demand short-lived issuance, per-step repository/rol
 | App commits via API (auto-signed) | Evaluated in ADR-014; native Git retained for clean rebases, portability and less custom publication behavior. |
 | App private key mounted in the pod | Can mint short-lived tokens, but exposes long-lived issuance authority to untrusted code. Keeping that authority in the broker is part of the requirement. |
 | Codex / claude.ai GitHub connectors | OAuth as the developer — commits attributed to them. |
+| Platform services reads GitHub for the foreman and the run reporter | Adds a second issuer of GitHub access beside the broker, or gives the workflow service its own GitHub credential. The broker already issues read-only, one-repository tokens. |
+| Run the foreman or the run reporter as an existing agent ServiceAccount (`planner`, `reviewer`) | The ServiceAccount also sets the identity at platform services, and the foreman must stay the only role that creates runs. The `reviewer` role carries `pull_requests: write`. |
 | Cloud vault per-run secrets | Needs per-pod cloud identity; vaults not built for per-run churn. See token-broker.md. |
 
 ## Consequences
@@ -85,12 +104,15 @@ The requirement combines on-demand short-lived issuance, per-step repository/rol
 | Two GitHub identities | Commits show the user; pushes, PRs, comments show the App bot. |
 | Signing key in every committing pod | Secret, not a credential. Blast radius: forged Verified commits as the agent. |
 | Long-lived App private key and broker operations | Accepted to obtain short-lived, per-step GitHub access without giving agents the issuer key. The key can mint for installed repos within App permissions; its custody and rotation remain platform responsibilities. |
-| Broker is a hard dependency | If it is down, no agent starts. |
+| Broker is a hard dependency | If it is down, no agent starts. With the trusted-step roles, the foreman can no longer run its branch check either; how a failed check is recorded is open in [workflows#56](https://github.com/flok-ai/workflows/issues/56). |
+| Two more pods hold a GitHub token | Read-only, one repository, one hour, and only flok's own code runs in them. Blast radius: reading the run's repository, which the planner can already do. |
+| Untrusted issue and pull request text reaches pods with GitHub and gateway credentials | The foreman and the run reporter pass issue and pull request text to a model for the TL;DR. That call has no tools and its output is length-capped, which was accepted in [platform-services#116](https://github.com/flok-ai/platform-services/issues/116). |
 
 ## Decision log
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-12-15 | Read-only broker roles for the trusted `foreman` and `run-reporter` steps | Deterministic reads of branches, issues and pull requests need no agent pod. [Section above](#trusted-workflow-steps-read-github-through-the-broker). |
 | 2026-11-20 | Token broker in use; shared PAT retired | Every agent pod gets a per-role, one-repository installation token. |
 | 2026-10-25 | Link signing rationale to ADR-014 | Native Git is retained after evaluating App commits, without relying on the unverified bot GPG-key claim. |
 | 2026-10-24 | Highlight short-lived per-step issuance and distinguish it from single-use/run binding | This lifecycle justifies managing the long-lived App key in a trusted broker; configurable PAT expiry alone does not supply the chosen issuance/scoping exchange. |
