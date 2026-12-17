@@ -52,6 +52,10 @@ Agent pods read the long-lived secrets they need directly from Key Vault. The Ke
 | planner | AI gateway key |
 | coder | AI gateway key, commit-signing key |
 | reviewer | AI gateway key (since 2026-11-29) |
+| `foreman` | AI gateway key (since 2026-12-17), for the issue TL;DR |
+| `run-reporter` | AI gateway key (since 2026-12-17), for the pull request TL;DR |
+
+The `foreman` and `run-reporter` are trusted steps, not agent pods, and use the same pattern for their one model call: `foreman-mi` and `run-reporter-mi`, each allowed to read only the AI gateway key.
 
 - **Why acceptable:** every delivery option places the secret in the pod. An identity that can read only those secrets adds no capability; a leaked workload identity token reaches only what the pod already holds.
 - **Why not copies in Kubernetes Secrets:** manual or per-run copies in etcd, rotated by hand. The CSI mount reads the current value.
@@ -98,6 +102,7 @@ Built for the initial release (2026-11-11). See the [credential flow](../referen
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-12-17 | `foreman` and `run-reporter` read the AI gateway key through their own workload identities | One TL;DR call each, no tools, length-capped output. Same secret-scoped pattern as the agent roles ([Workload identity for long-lived secrets](#workload-identity-for-long-lived-secrets)). |
 | 2026-12-15 | Trusted workflow steps (`foreman`, `run-reporter`) get read-only GitHub tokens from the broker | The trust split is unchanged: they run only flok's own code, and the foreman is still the only role that creates runs. [ADR-012](./012-agent-identity-commits-vs-github-tokens.md#trusted-workflow-steps-read-github-through-the-broker). |
 | 2026-11-29 | Agent → platform services: ServiceAccount tokens replace HMAC step tokens | [ADR-017](./017-serviceaccount-caller-authentication.md): no credential reuse between pods, one step record per pod; `foreman` no longer delivers per-run Secrets. Planner and coder no longer hold a PAT (broker since 2026-11-20). |
 | 2026-11-07 | Generalize the exception: planner and coder read the long-lived secrets they need (AI gateway key, PAT, signing key) through workload identity, one secret-scoped grant each | Same reasoning as the signing key: the secret is in the pod regardless. Simpler than copying values into Kubernetes Secrets. Granular grants in infrastructure code instead of blanket denial. |
