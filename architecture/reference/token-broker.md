@@ -44,7 +44,7 @@ A small platform service that issues each agent pod a short-lived GitHub install
 
 **ServiceAccount = role. Pod = run.**
 
-- One ServiceAccount per role (`planner`, `coder`, `reviewer`), all in one `agents` namespace. Argo sets `serviceAccountName` per template.
+- One ServiceAccount per role (`planner`, `coder`, `reviewer`, and the trusted `foreman` and `run-reporter` steps), all in one `agents` namespace. Argo sets `serviceAccountName` per template.
 - Concurrent pods of the same role share the **identity** (ServiceAccount), never the **token** (one per pod).
 - Role comes from the ServiceAccount. Repository comes from the pod's metadata.
 
@@ -84,10 +84,12 @@ The first build is an MVP, not the target design. It proves one thing: pods get 
 
 | | Target design | Initial release |
 |---|---|---|
-| Roles | planner, coder, reviewer, open-PR step | `planner`, `coder` and `reviewer` (since 2026-11-29). The coder opens the PR; there is no open-PR step. |
+| Roles | planner, coder, reviewer, open-PR step | `planner`, `coder` and `reviewer` (since 2026-11-29), plus the trusted `foreman` and `run-reporter` steps (since 2026-12-17). The coder opens the PR; there is no open-PR step. |
 | Planner permissions | `issues: write`, `contents: read` | `contents: read`, `issues: read`. It only reads the issue and clones. |
 | Coder permissions | `contents: write` | `contents: write`, `pull_requests: write`, `issues: read`. It opens the PR itself. |
 | Reviewer permissions | `contents: read`, `pull_requests: write` | `contents: read`, `pull_requests: write`, `issues: read`. It posts a comment review; the App can't approve a PR it opened itself. |
+| Foreman permissions | - | `contents: read`, `issues: read`. It reads the issue for its TL;DR; `contents: read` is for the branch check planned in [workflows#56](https://github.com/flok-ai/workflows/issues/56). |
+| Run-reporter permissions | - | `pull_requests: read`. It reads the pull request for its TL;DR. |
 | Assignment metadata | run, step and attempt identifiers plus the repository | one pod annotation, `flok-ai.com/repo` (`owner/repo`), set by the workflow template. Run, step and attempt labels wait for the workflow service. |
 | Repository allowlist | broker configuration | YAML file `repos.flok.yaml`, mounted from a ConfigMap (since 2026-11-22), mapping `owner/repo` to its numeric repository ID and installation ID |
 | App private key | broker reads Key Vault with its workload identity | mounted as a file by the Secrets Store CSI driver (`token-broker-gh-app-private-key`), so the broker needs no Azure SDK |
@@ -120,6 +122,7 @@ The first build is an MVP, not the target design. It proves one thing: pods get 
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-12-17 | Read-only `foreman` and `run-reporter` roles in use | The trusted steps read GitHub through the broker, which stays the single point of GitHub access. Verified live in run `c9e210f8`. [ADR-012](../decisions/012-agent-identity-commits-vs-github-tokens.md#trusted-workflow-steps-read-github-through-the-broker), [github-broker#49](https://github.com/flok-ai/github-broker/issues/49) |
 | 2026-11-29 | Reviewer role: `contents: read`, `pull_requests: write`, `issues: read` | Comment review only; a second App so the reviewer can approve is a placeholder ([flok#38](https://github.com/flok-ai/flok/issues/38)). [github-broker#38](https://github.com/flok-ai/github-broker/pull/38) |
 | 2026-11-22 | Allowlist read from a mounted YAML file | Add a repository without a new image. [github-broker#23](https://github.com/flok-ai/github-broker/issues/23) |
 | 2026-11-22 | Pod annotation renamed to `flok-ai.com/repo`; all flok Kubernetes keys use the `flok-ai.com/` prefix | Was `ai-native-sdlc/repository`. The prefix only needs to be a domain flok controls; it never resolves. Applies to future run, step and attempt labels and any custom resource API group. Hard switch: broker and workflow templates change together, no dual-key support. [flok#36](https://github.com/flok-ai/flok/issues/36) |

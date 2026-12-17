@@ -1,6 +1,6 @@
 # ADR-012: Agent identity — commits vs. GitHub tokens
 
-- **Status:** Accepted — built: commits and signing (2026-11-11), token broker (2026-11-20). Read-only broker roles for trusted workflow steps: decided 2026-12-15, not built.
+- **Status:** Accepted — built: commits and signing (2026-11-11), token broker (2026-11-20). Read-only broker roles for trusted workflow steps: decided 2026-12-15, built 2026-12-17.
 - **Date:** 2026-10-21
 - **Context:** Cloud tier (Level 2, K8s pods), no human starts the run. Dev container identity is [ADR-001](./001-dev-container-agent-identity.md).
 
@@ -110,6 +110,7 @@ The requirement combines on-demand short-lived issuance, per-step repository/rol
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-12-17 | Read-only broker roles for the trusted steps built | Verified live in run `c9e210f8`: the foreman and the run reporter read the issue and the pull request for their TL;DRs. |
 | 2026-12-15 | Read-only broker roles for the trusted `foreman` and `run-reporter` steps | Deterministic reads of branches, issues and pull requests need no agent pod. [Section above](#trusted-workflow-steps-read-github-through-the-broker). |
 | 2026-11-20 | Token broker in use; shared PAT retired | Every agent pod gets a per-role, one-repository installation token. |
 | 2026-10-25 | Link signing rationale to ADR-014 | Native Git is retained after evaluating App commits, without relying on the unverified bot GPG-key claim. |
