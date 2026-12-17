@@ -1,6 +1,6 @@
 # ADR-020: Task size — estimated minutes of an experienced engineer, bucketed in code
 
-- **Status:** Accepted — not built
+- **Status:** Accepted — built
 - **Date:** 2026-12-17
 - **Context:** Cloud tier. The planner's self-assessment of a task, stored with the run as context. Part of run context ([platform-services#116](https://github.com/flok-ai/platform-services/issues/116)); built in [workflows#54](https://github.com/flok-ai/workflows/issues/54).
 
@@ -47,11 +47,12 @@
 
 ### MVP / POC scope
 
-Not built.
+Built and verified on 2026-12-17.
 
-- The planner's assessment contract (version 1) reports estimated minutes in place of the size label. No run has sent an assessment yet, so the contract changes in place and stays version 1.
+- The planner's assessment contract (version 1) reports estimated minutes in place of the size label. No run had sent an assessment, so the contract changed in place and stays version 1.
 - Platform services derives the size bucket from the minutes, in one shared definition ([platform-services#125](https://github.com/flok-ai/platform-services/issues/125)).
-- The planner instructions and the planner step's report are built in [workflows#54](https://github.com/flok-ai/workflows/issues/54).
+- The planner instructions and the planner step's report are in [workflows#54](https://github.com/flok-ai/workflows/issues/54).
+- First run (run `c9e210f8`, julie-ng/aks-architect-ai#7, `openai/gpt-5.2-codex`): JSDoc for five helpers in one file, estimated at 30 minutes, `small`. The anchor example above puts the same kind of task at `trivial`. The planner had also written the code before assessing it ([workflows#67](https://github.com/flok-ai/workflows/issues/67)), so this data point is not clean.
 - `kind` (`docs`, `fix`, `feature`, `refactor`, `other`) and `specification` (`open`, `partial`, `detailed`) keep their current values and remain provisional.
 
 ## Alternatives considered
