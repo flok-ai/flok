@@ -49,10 +49,10 @@
 
 Not built.
 
-- The planner's assessment contract moves to version 2: estimated minutes in place of the size label. No run has stored a version 1 assessment, so version 2 replaces it.
+- The planner's assessment contract (version 1) reports estimated minutes in place of the size label. No run has sent an assessment yet, so the contract changes in place and stays version 1.
 - Platform services derives the size bucket from the minutes, in one shared definition ([platform-services#125](https://github.com/flok-ai/platform-services/issues/125)).
 - The planner instructions and the planner step's report are built in [workflows#54](https://github.com/flok-ai/workflows/issues/54).
-- `kind` (`docs`, `fix`, `feature`, `refactor`, `other`) and `specification` (`open`, `partial`, `detailed`) stay as in version 1 and remain provisional.
+- `kind` (`docs`, `fix`, `feature`, `refactor`, `other`) and `specification` (`open`, `partial`, `detailed`) keep their current values and remain provisional.
 
 ## Alternatives considered
 
