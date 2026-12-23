@@ -7,4 +7,5 @@
 - flok-ai/infrastructure
 - flok-ai/platform-services
 - flok-ai/workflows
-- flok-ai/flok-ai.github.io # project site, not a component; bootstrap it before the first sync
+- flok-ai/flok-ai.com # project site, not a component
+- flok-ai/evals # private: holds the eval answer keys
