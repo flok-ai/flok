@@ -30,7 +30,7 @@ Level 2 is not a stronger *kernel* boundary than Level 1 — both are containers
 
 - Level 1 in daily use ([ADR-001](./001-dev-container-agent-identity.md), [dev container](../reference/dev-container.md)).
 - Level 2 built on AKS: cluster since 2026-10-22, agent pods since the initial release (2026-11-11). Straight to AKS — no local cluster.
-- No egress firewall (cost).
+- No egress firewall (cost). Egress control is the operator's decision ([shared responsibility](../reference/shared-responsibility.md)); flok keeps the network ready for it.
 
 ## Alternatives considered
 

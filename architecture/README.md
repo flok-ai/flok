@@ -14,6 +14,7 @@ How the platform works — unsupervised coding agents taking a scoped issue to a
 
 Deep dives, linked from the pages above.
 
+- [Shared responsibility](./reference/shared-responsibility.md) — what flok, the operator and the developer each own; the accepted risk
 - [Credential flow](./reference/credential-flow.md) — one run end to end: who creates, stores and holds each credential
 - [Run data](./reference/run-data.md) — what a run and its steps record, and where each value comes from
 - [Identity](./reference/identity.md) — agent vs. me: access vs. attribution, both tiers

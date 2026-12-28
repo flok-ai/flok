@@ -67,7 +67,7 @@ Commits are made by the agent's own GitHub user account and GPG-signed; the brok
 
 ## Runs on any cloud
 
-The platform runs in one virtual network. Agent egress is controlled, and every supporting service is network-integrated with the cluster.
+The platform runs in one virtual network, designed so the operator can control agent egress. Every supporting service is network-integrated with the cluster. Who owns which layer: [shared responsibility](./reference/shared-responsibility.md).
 
 | Capability | Azure | AWS | Google Cloud |
 |---|---|---|---|
@@ -102,8 +102,9 @@ The full reasoning lives in the [ADRs](./decisions/). In short — decided for t
 | Choice | Production path | ADR |
 |---|---|---|
 | Vercel AI Gateway | the cloud provider's network-integrated model gateway | [006](./decisions/006-models-and-llm-access.md) |
-| No egress firewall | route agent egress through a firewall, allow only GitHub, the model gateway and package registries | [002](./decisions/002-isolation-levels.md) |
 | Skills baked into the image | left to the platform — reuse its existing distribution mechanism | [013](./decisions/013-skills-distribution.md) |
+
+No egress firewall is not on this list: egress control is the operator's decision, not a flok shortcut ([shared responsibility](./reference/shared-responsibility.md), [ADR-002](./decisions/002-isolation-levels.md)).
 
 Next: [03 · Requirements](./03-requirements.md)
 
