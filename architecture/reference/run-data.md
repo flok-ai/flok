@@ -16,16 +16,17 @@ A value is only as trustworthy as its source. Five kinds:
 
 ### Trusted steps: foreman and run-reporter
 
-**The foreman is trusted because it runs only flok's own code: deterministic, no goose, no LLM.** It passes the run's configuration to platform services unchanged. The same holds for `run-reporter`, the exit handler, which passes on Argo's outcome.
+**The foreman is trusted because it runs only flok's own code: deterministic, no goose, no model choosing what runs.** It passes the run's configuration to platform services unchanged. The same holds for `run-reporter`, the exit handler, which passes on Argo's outcome. Since 2026-12-17, each also makes one model call without tools, for the issue or pull request TL;DR ([credential flow](./credential-flow.md)).
 
 | | foreman, run-reporter | Agent pods (planner, coder, reviewer, coder-fix) |
 |---|---|---|
 | Code | flok's own script (`foreman.ts`, `run-reporter.ts`) in a pinned Node image. Deterministic. | goose and an LLM on the `agent-base` image. The model decides what runs. |
-| Input | The run's configuration (template and parameters) | Issue text and repository content written by others, which can carry prompt injection |
-| Can do | One API call: create the run, or close it | Run arbitrary commands, including the repository's own code |
-| Holds | Its projected ServiceAccount token only. No AI gateway key, no GitHub token. | AI gateway key, GitHub App token, platform services token |
+| Input | The run's configuration (template and parameters). For the TL;DR: the issue (foreman) or pull request (run-reporter) title and body. | Issue text and repository content written by others, which can carry prompt injection |
+| Can do | Read GitHub through a read-only broker role, one model call without tools, one API call: create the run, or close it | Run arbitrary commands, including the repository's own code |
+| Holds | Projected ServiceAccount tokens for platform services and the broker, a read-only GitHub App token, the AI gateway key | AI gateway key, GitHub App token, platform services token |
 
 - Deterministic code alone is not enough: a step that ran repository code would be untrusted without an LLM.
+- The TL;DR's model output is length-capped and stored as a summary; it never decides what the step does. Issue and pull request text reaching a model in a trusted step is an [accepted trade-off](./credential-flow.md#accepted-trade-offs).
 - Values the foreman sends (`step_models`, turn caps) are the run's configuration, passed on unchanged.
 
 > [!NOTE]
