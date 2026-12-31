@@ -1,6 +1,6 @@
 # ADR-019: Run provenance — workflows version, turn caps and agent image recorded per run and step
 
-- **Status:** Accepted — built (verified 2026-12-09, [platform-services#104](https://github.com/flok-ai/platform-services/issues/104))
+- **Status:** Accepted — built (verified 2026-12-09, [platform-services#104](https://github.com/flok-ai/platform-services/issues/104)). Agent steps run their own step images since 2026-12-30, and image pinning and the declared image source have changed, see the [decision log](#decision-log).
 - **Date:** 2026-12-09
 - **Context:** Cloud tier. What platform services record about the code and image a run executed. Tracked in [platform-services#104](https://github.com/flok-ai/platform-services/issues/104).
 
@@ -9,8 +9,8 @@
 - [Milestone III](https://github.com/flok-ai/flok/issues/58) compares eval results across recipe and image changes. A better score is only meaningful if the run records what changed.
 - Before this decision, a run recorded the model per step and nothing about the recipes, templates or image ([run data](../reference/run-data.md)).
 - Before this decision, the templates ran `agent-base:latest`. The tag says nothing about which image ran, and it moves with every push.
-- Recipes, templates and the goose provider config reach the cluster through `make update-workflow` from [flok-ai/workflows](https://github.com/flok-ai/workflows). Nothing records which commit was applied.
-- The human developer applies the workflows repository only after its changes are merged to `main`.
+- At the time of the decision, recipes, templates and the goose provider config reached the cluster by applying [flok-ai/workflows](https://github.com/flok-ai/workflows). Nothing recorded which commit was applied.
+- The human developer deploys production from merged `main`, and can deploy a branch next to it as a preview.
 - [ADR-017](./017-serviceaccount-caller-authentication.md): a submitter must not be able to change what a run claims about itself. The workflow type is a literal foreman argument for that reason. Reading a Workflow label from inside the template failed on Argo v4.1.6: an expression can't index flat keys with dots and slashes.
 - Platform services already read the live agent pod on every step report (`pods: get` in `agents`), for the `flok-ai.com/model` annotation.
 
@@ -20,38 +20,40 @@
 
 | Value | Recorded on | Example | Source |
 |---|---|---|---|
-| Workflow type | run | `initial-release` | Literal foreman argument, written by `make update-workflow` from the template's `metadata.name` |
-| Workflows version | run | `v0.3.1-2-g1a2b3c4` | `git describe --tags --always --dirty`, written by `make update-workflow` as a literal foreman argument |
+| Workflow type | run | `factory-v1`, or `factory-v1-<sha>` for a preview | Literal foreman argument, set at render time from the template's `metadata.name` |
+| Workflows version | run | `v0.3.0-28-g5e81c1e` | `git describe --tags --always --dirty`, set at render time as a literal foreman argument |
 | Turn caps | run | `{"planner": 60, "coder": 150, …}` | Submit parameters (`planner_max_turns` etc.), sent by the foreman like the models |
-| Agent image (declared) | step | `agent-base:0.4.0` | Pod annotation `flok-ai.com/agent-image`, written into the template by `make update-workflow` |
-| Agent image ID (observed) | step | `<acr>/agent-base@sha256:…` | Pod status `containerStatuses[main].imageID`, set by the kubelet |
+| Agent image (declared) | step | `<acr>/workflows/reviewer:v0.3.0-28-g5e81c1e` | The `main` container's image in the pod spec, written into the step template at render time ([platform-services#129](https://github.com/flok-ai/platform-services/issues/129)) |
+| Agent image ID (observed) | step | `<acr>/workflows/reviewer@sha256:…` | Pod status `containerStatuses[main].imageID`, set by the kubelet |
 
 ### Workflows version
 
 ```mermaid
 flowchart LR
   subgraph laptop["👤 Human developer's laptop"]
-    git["workflows repo, main"]
-    resolve["make resolve-versions<br/>git describe --tags --always --dirty"]
-    apply["make update-workflow<br/>writes literal foreman arguments"]
+    git["workflows repo"]
+    images["build and push<br/>one image per step,<br/>tagged with the workflows version"]
+    deploy["deploy, e.g. make deploy<br/>render, stamp, check"]
   end
+  acr[("ACR")]
   subgraph cluster["☸️ Cluster, namespace agents"]
-    template["WorkflowTemplate<br/>foreman arguments:<br/>workflow-type, workflows-version"]
+    template["WorkflowTemplates<br/>step image tags<br/>foreman arguments"]
     workflow["Workflow"]
     foreman["foreman pod"]
   end
   runs[("platform services<br/>runs")]
 
-  git --> resolve --> apply -- "kubectl apply" --> template
-  submit["make submit-workflow"] -- "argo submit --from" --> workflow
+  git --> images --> acr
+  git --> deploy -- "kubectl apply" --> template
+  submit["submit a run"] -- "argo submit --from" --> workflow
   template --> workflow --> foreman
   foreman -- "POST /api/runs" --> runs
 ```
 
-- **Resolved by its own `make` target.** `make resolve-versions` prints the workflows version, the pinned image tag and its digest without applying anything. `make update-workflow` uses it.
-- **Written at apply time.** A commit can't contain its own SHA, so the version is added to the rendered template, not committed.
-- **Literal arguments, not annotations or parameters.** A parameter can be overridden with `argo submit -p`. An annotation would need the foreman to resolve `{{workflow.annotations.flok-ai.com/…}}`, the pattern that failed in ADR-017. `make` may also write the values as Workflow annotations for people reading `kubectl get workflow`; the foreman doesn't depend on them.
-- **`-dirty` is kept.** Applies happen from merged `main`, so it should not appear. If it does, it flags the exception.
+- **One version for the run and its images.** The workflows version is the tag of every step image and the foreman's `workflows-version` argument.
+- **Stamped at render time.** A commit can't contain its own SHA, so the version is added to the rendered templates, not committed. factory-v1 does this in a generated Kustomize overlay; the frozen `poc` uses a `yq` script. A check fails the render if a foreman call or step image lacks the version.
+- **Literal arguments, not annotations or parameters.** A parameter can be overridden with `argo submit -p`. An annotation would need the foreman to resolve `{{workflow.annotations.flok-ai.com/…}}`, the pattern that failed in ADR-017.
+- **Only committed code is deployed.** The deploy and push targets refuse a dirty checkout, and production also requires `main` at the remote tip. A preview deploys a branch commit, with the commit in its template names and workflow type.
 
 ### Turn caps
 
@@ -62,23 +64,23 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  release["agent-images<br/>release v0.4.0"] -- "CI push" --> acr[("ACR<br/>agent-base:0.4.0<br/>immutable tag")]
-  pin["workflows repo<br/>agent-images.versions.yaml<br/>image and tag per step<br/>(bumped by a PR)"] --> resolve["make resolve-versions<br/>tag → digest"]
-  acr -- "digest" --> resolve
-  resolve --> apply["make update-workflow"]
-  apply -- "kubectl apply" --> pod["step pod<br/>image: agent-base:0.4.0@sha256:…<br/>annotation flok-ai.com/agent-image"]
-  pod -- "annotation (declared)" --> steps[("platform services<br/>steps")]
+  release["agent-images<br/>release v0.6.0"] -- "CI push" --> base[("ACR<br/>agent-base:0.6.0")]
+  pin["workflows repo<br/>docker-bake.hcl: agent-base tag<br/>steps/&lt;step&gt;/: recipe, scripts, contract"] --> build["build and push"]
+  base --> build
+  build --> step[("ACR<br/>workflows/&lt;step&gt;:&lt;version&gt;")]
+  step -- "pull by tag" --> pod["step pod"]
+  pod -- "spec image (declared)" --> steps[("platform services<br/>steps")]
   pod -- "status imageID (observed)" --> steps
 ```
 
-- **Pinned in a commit, per step.** `agent-images.versions.yaml` in the workflows repository sets an image and tag for each step, keyed like the models (`planner`, `coder`, `reviewer`, `coder-fix`), with `defaults` for steps that set neither. Comments in the file say what it holds and how it is bumped. A new agent-images release needs a PR that bumps it, so Git shows which images each workflows version meant to run.
-- **ACR tags, not release names.** The file holds the tag as it exists in ACR. ACR tags drop the release's `v`: release `v0.4.0` is `agent-base:0.4.0`.
-- **The workflows version identifies the images.** The file is committed, so the workflows version points to exactly one set of images. The dependency runs one way: workflows pins agent-images, and agent-images releases without knowing about workflows.
+- **One image per step.** Each agent step has its own image, built `FROM agent-base` with its recipe, scripts and contract ([ADR-021](./021-step-composition.md)).
+- **The toolchain is pinned in a commit.** `docker-bake.hcl` in the workflows repository sets the agent-base tag for all step images. A new agent-images release needs a PR that bumps it.
+- **ACR tags, not release names.** ACR tags drop the release's `v`: release `v0.6.0` is `agent-base:0.6.0`.
+- **The workflows version identifies the image.** The step image tag is the workflows version. The declared image no longer names agent-base; that comes from `docker-bake.hcl` at that commit.
 - **Never visible to flok users.** The image an agent pod runs is a security boundary and belongs to the platform operator. Target repositories and their `.flok/` configuration ([flok#39](https://github.com/flok-ai/flok/issues/39)) can't set it.
-- **Tag and digest in the template.** `make resolve-versions` resolves each step's tag to its digest; `make update-workflow` writes `agent-base:0.4.0@sha256:…` into that step and fails if any agent step is left unstamped. The kubelet pulls by digest.
-- **Declared and observed.** The annotation says which image was meant; the pod status says which image ran. Platform services read both from the live pod at step report time. If they ever disagree, the mismatch is visible. The workflows version alone isn't enough: `-dirty` applies don't identify a committed file, and a per-step value can be queried without Git.
-- **Per step.** [ADR-010](./010-agent-images.md) plans one image per role, so the image belongs on the step's pod, next to the model.
-- **Registry at apply time.** Resolving the digest binds a registry, so `acr` moves from a submit parameter to a `make update-workflow` setting.
+- **Tag in the template, no digest.** ACR tags are immutable by design, so a tag identifies one build. Release tags are locked by hand for now, with tooling in [flok-ai/infrastructure](https://github.com/flok-ai/infrastructure).
+- **Declared and observed.** The pod spec says which image was meant; the pod status says which image ran. Platform services read both from the live pod. The observed image ID is the check.
+- **Recorded per step,** next to the model.
 
 ### Target design
 
@@ -120,7 +122,15 @@ Verified on 2026-12-09 with one run capped at 2 planner turns: the run viewer sh
 
 | Trade-off | Notes |
 |---|---|
-| A new image release needs a workflows PR | One-line bump. Matches the existing habit of applying only merged changes. |
-| Null for templates applied without `make update-workflow` | The template applied before this ships, or a plain `kubectl apply`. Existing runs stay null. |
-| `make update-workflow` needs ACR access | Runs on the human developer's laptop with an Azure login. |
+| A new agent-base release needs a workflows PR and new step images | One-line bump, then one build and push. |
+| Null or placeholder for templates applied without the deploy tooling | A plain `kubectl apply` of the unrendered files. Existing runs stay null. |
 | The declared image is set by the template author | Same trust as the model annotation and the node ID ([ADR-017](./017-serviceaccount-caller-authentication.md#accepted-trade-offs)). The observed image ID is the check. |
+
+## Decision log
+
+| Date | Decision | Reasoning |
+|---|---|---|
+| 2026-12-29 | **Digest pinning loosened, not removed.** Templates reference images by ACR tag only. `make resolve-versions` and its digest stamp are gone ([workflows PR #73](https://github.com/flok-ai/workflows/pull/73)). | ACR tags are immutable by design, so a tag identifies one image. Locking is not automated yet, because GitHub scheduled workflows can start many hours late. Digest pinning can come back if needed. |
+| 2026-12-29 | **Image pinned per workflow, not per step.** `AGENT_BASE_IMAGE` replaced `agent-images.versions.yaml` ([workflows PR #73](https://github.com/flok-ai/workflows/pull/73)). Replaced for factory-v1 the next day. | Every step ran the same image. |
+| 2026-12-29 | **Declared image read from the pod spec.** Platform services read the `main` container's image instead of the `flok-ai.com/agent-image` annotation ([platform-services#129](https://github.com/flok-ai/platform-services/issues/129)). Only `poc` and the smoke test still write the annotation. | Kubernetes already holds the value next to the observed image ID, so the annotation was a copy that could disagree. |
+| 2026-12-30 | **One step image per agent step, tagged with the workflows version** ([workflows#76](https://github.com/flok-ai/workflows/pull/76), [#80](https://github.com/flok-ai/workflows/pull/80)). The agent-base tag moved to `docker-bake.hcl`; `poc` still runs agent-base directly. | Recipes and scripts are baked in, so one tag identifies everything a step runs ([ADR-021](./021-step-composition.md)). |
