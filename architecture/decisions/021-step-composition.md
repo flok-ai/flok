@@ -1,19 +1,20 @@
 # ADR-021: Step composition — toolchain in agent-images, steps in workflows, phases inside a step
 
-- **Status:** Proposed
+- **Status:** Accepted — built in workflows (2026-12-30), evals use it for the reviewer step
 - **Date:** 2026-12-29
 - **Context:** Cloud tier and evals. How an agent step is packaged, versioned and split, across [flok-ai/agent-images](https://github.com/flok-ai/agent-images), [flok-ai/workflows](https://github.com/flok-ai/workflows) and [flok-ai/evals](https://github.com/flok-ai/evals).
 
 ## Context
 
-- [Milestone III](https://github.com/flok-ai/flok/issues/58) changes steps and measures the effect with evals. Early reviewer evals already show weaknesses to fix.
-- What a step does is spread over two version axes: the agent image tag, and the workflows commit that applied recipes and scripts to the cluster.
-- Recipes and scripts reach pods as ConfigMaps, one copy per name on the cluster. A WorkflowTemplate applied alone can report a newer workflows version than the shared recipes it runs ([ADR-019](./019-run-provenance.md) records the version, not what each ConfigMap held).
-- The evals repository copies production to run a single step: the goose command line, mount paths, the success rule from `reviewer.sh`, and an edited planner recipe that skips GitHub and the artifact upload. Copies drift silently.
-- Most recipes fetch their own inputs and deliver their own results (`gh issue view`, plan download, `git push`, `gh pr create`, plan upload). An eval can't run them on frozen inputs without editing them.
-- The reviewer is the exception: `reviewer.sh` fetches inputs, the recipe works only on files, and the script posts the review ([workflows#42](https://github.com/flok-ai/workflows/issues/42)).
-- Every step mounts the shared `agent-scripts` ConfigMap, so an agent can read scripts of other steps. Recipes are already mounted one per pod.
-- [ADR-010](./010-agent-images.md) planned role images in agent-images that differ only in skills, with recipes mounted by the workflow and no goose config in the image. Since agent-base 0.6.0 the image carries goose defaults and the provider allowlist. This ADR moves role images to workflows as step images.
+Before 2026-12-30:
+
+- [Milestone III](https://github.com/flok-ai/flok/issues/58) changes steps and measures the effect with evals. Early reviewer evals showed weaknesses to fix.
+- What a step did was spread over two version axes: the agent image tag, and the workflows commit that applied recipes and scripts to the cluster.
+- Recipes and scripts reached pods as ConfigMaps, one copy per name on the cluster. A WorkflowTemplate applied alone could report a newer workflows version than the shared recipes it ran ([ADR-019](./019-run-provenance.md) records the version, not what each ConfigMap held).
+- The evals repository copied production to run a single step: the goose command line, mount paths, the success rule and an edited planner recipe. Copies drift silently.
+- Most recipes fetched their own inputs and delivered their own results, so an eval couldn't run them on frozen inputs without editing them.
+- Every step mounted a shared scripts ConfigMap, so an agent could read other steps' scripts.
+- [ADR-010](./010-agent-images.md) planned role images in agent-images that differ only in skills, with recipes mounted by the workflow. This ADR replaces them with step images in workflows.
 
 ## Decision
 
@@ -22,68 +23,66 @@
 
 ### Vocabulary
 
-**Workflow > step > phase.** A step is one agent role in one pod: planner, coder, reviewer, coder-fix. A phase is a stretch of work inside a step.
+**Workflow > step > phase.** A step is one unit of a workflow, in its own pod. An **agent step** (planner, coder, reviewer, coder-fix) runs a model; foreman and run-reporter don't. A phase is a stretch of work inside an agent step. Full list: [workflows vocabulary](https://github.com/flok-ai/workflows/blob/main/docs/vocabulary.md).
 
 | Phase | Runs | Does |
 |---|---|---|
-| **setup** | Before work | Deterministic. Turns the step's inputs into a ready `/workspace`, e.g. `issue.json` from `gh issue view`, a checkout. Runs in production too. |
-| **work** | After setup succeeds | Usually an agent. Works on `/workspace`. |
-| **handoff** | Only if work succeeds | Moves outputs out of the pod: forge operations (PR, review, comment) and flok operations (artifact upload), from files written in work. Deterministic where possible. |
-| **post** | Always: success, failure, SIGTERM | Step reporting (`report-step.ts` today). Same semantics as `post` in GitHub Actions. |
+| **setup** | Before work | Deterministic. Turns the step's inputs into a ready `/workspace`, e.g. `issue.json` from `gh issue view`, a checkout. |
+| **work** | After setup succeeds | The agent. Reads and writes `/workspace`. |
+| **handoff** | Only if work succeeds | Deterministic. Moves outputs out of the pod: push, PR, review, comment, artifact upload. |
+| **post** | Always: success, failure, SIGTERM | Step reporting. Same semantics as `post` in GitHub Actions. |
 
-- **Inputs and outputs are data, not phases.** Inputs: issue, plan, PR URL, repository and SHA. Outputs: files and commits.
-- **A step has the phases it needs.** Four is the common case, not a rule.
+- **Inputs and outputs are data, not phases.** Inputs: issue, plan, checkout, PR diff. Outputs: files and commits.
+- **A step ships only the phases it needs.** The phases run in one container, except where setup runs in an init container: the planner, so its checkout is read-only.
 - **"Handoff"** follows [ADR-005](./005-state-and-artifacts.md): state crosses agent boundaries only by explicit handoff.
-- **"Phase"** overlaps with Argo's node `phase` field. flok users never see Argo. Where the field is meant, docs say "Argo node phase".
-- **Entrypoint:** each step image has a `<step>-entrypoint` (e.g. `reviewer-entrypoint`) with the phases as subcommands. The existing `agent-entrypoint` (credentials, Git identity, signing) wraps it.
+- **Entrypoint:** `<step>-entrypoint run` runs the phases in order, `<step>-entrypoint work` runs one alone. The agent-base `agent-entrypoint` (credentials, Git identity, signing) wraps it.
 
-### What the work phase may do
+### What the work phase does
 
 The test: can an eval swap the destination without changing the instructions?
 
 | Operation | In work? | Why |
 |---|---|---|
 | Files in `/workspace`, tests, lint, builds, local commits | Yes | Nothing leaves the pod |
-| Reads: dependency installs, `gh` or the web for more context | Yes | Live reads add noise; that's the nature of evals |
-| `git push`, `git fetch` | Yes | Any remote works; an eval gives a local bare repository as `origin`. Pushing as it goes keeps progress on a timeout |
-| The step's defined inputs (issue, plan, checkout, PR diff) | No, setup | An eval must be able to freeze them |
-| PR, review, comment, artifact upload | No, handoff | They need the GitHub or platform-services API, which an eval can't redirect |
+| Dependency installs from package registries | Yes | Checks need them |
+| GitHub and platform-services calls, including `git push` | No, setup and handoff | An eval must be able to freeze inputs and capture outputs |
 
-Recipes carry no environment switch ("if a remote is set, push"). The eval would measure a different agent, and production would carry an eval branch.
+- **This is what the recipes instruct, not a boundary.** The pod's GitHub token is present during work ([the pod is the boundary](./003-platform-services-vs-agent-pods.md#the-pod-is-the-boundary)).
+- Recipes carry no environment switch. An eval would measure a different agent, and production would carry an eval branch.
 
 ### Ownership
 
 | Repository | Owns |
 |---|---|
 | agent-images | The toolchain: goose, Node, Python, `gh`, `git`, `jq`; `agent-entrypoint`; goose defaults (provider, mode, telemetry) as image `ENV`; the provider allowlist of Vercel model IDs and `is-model-allowed`. Tools that several steps or most target repositories need. |
-| workflows | Each step's recipe, entrypoint and scripts; the step images; the step contract; the WorkflowTemplates that wire steps together; models and turn caps. Tools only one step needs go in that step's image. |
+| workflows | Each step's recipe, scripts and contract; the step images; the WorkflowTemplates that wire steps together; models and turn caps. Tools only one step needs go in that step's image. |
 | evals | Cases, answer keys, scoring. It takes a step image and the contract at the same workflows commit, and runs the work phase. |
 
 The provider allowlist stays in agent-images: models are chosen in workflows, but any choice is a Vercel model ID. A model missing from the allowlist should fail loudly ([agent-images#37](https://github.com/flok-ai/agent-images/issues/37)).
 
 ### Step images
 
-- **One image per step,** built in workflows `FROM agent-base`, containing only that step's recipe and scripts, plus scripts shared by all steps.
+- **One image per step,** built in workflows `FROM agent-base`, containing that step's recipe, scripts and contract, plus scripts shared by all steps. foreman and run-reporter have their own images too, on a Node base.
 - **Why per step:** an agent shouldn't find on local disk how another step works, e.g. the coder reading how the reviewer grades. workflows is a public repository, so a determined agent could still look the recipes up. An agent working on its assigned task doesn't go looking.
-- **One version axis.** The step image is built from one workflows commit and one agent-base tag, so its tag identifies recipe, scripts and toolchain together.
-- **Run-time choices stay outside the image:** model, turn cap and credentials are environment variables, as today.
+- **One version axis.** The step image is built from one workflows commit, which also sets the agent-base tag, so its tag identifies recipe, scripts and toolchain together.
+- **Run-time choices stay outside the image:** model, turn cap, task inputs and credentials.
+- **Workflows call each agent step through `templateRef`,** so a workflow is only the order of steps and their parameters.
 
 ### Step contract
 
-- Each step's interface is described in a **contract**, in YAML: inputs, parameters, outputs, outcome (success rule, exit codes), phases and guarantees. It covers behaviour, so it's more than a schema.
-- The contract lives in workflows, versioned with the step. Evals and CI read it at the same commit as the image.
-- Layout, file name and level of detail are left to the workflows repository. It starts loose.
+- `steps/<step>/contract.yaml` names what work reads and writes in `/workspace`, and what counts as success, including exit codes.
+- It is baked into the image and versioned with the step. It starts loose.
 
 ### Evals
 
 - Evals run only the work phase of a step image, on frozen inputs, with Docker Compose. No Argo, no recipe copies.
 - Production and evals run the same recipe. Nothing in it tells the model it is being tested.
-- Eval containers have no GitHub credentials, so `gh` reads during work fail and the agent continues with `/workspace`.
+- Eval containers get only the gateway key.
 
 ### Versions and local trials
 
 - **Kept results use immutable refs:** a release or commit tag for anything compared against later or cited.
-- **Local trials are unrestricted.** While trying things out, the human developer builds step images locally, with any tag and the native architecture, and evals runs them without a registry. The line is drawn when an image leaves the laptop or an eval is trusted to measure what it should.
+- **Local trials are unrestricted.** While trying things out, the human developer builds step images locally with any tag, and evals runs them without a registry. The line is drawn when an image leaves the laptop or an eval is trusted to measure what it should.
 
 ### Target design
 
@@ -91,14 +90,17 @@ As above. The step contract may grow machine checks where something breaks.
 
 ### MVP / POC scope
 
-Built today, before this decision:
+Built:
 
-- One image, `agent-base:0.6.0`, for every agent step. Goose defaults are baked in as `ENV` since 0.6.0.
-- Recipes and scripts reach pods as ConfigMaps from workflows.
-- Only the reviewer separates setup, work and handoff (`reviewer.sh`). The planner, coder and coder-fix fetch inputs and deliver results from their recipes.
-- The evals repository runs `agent-base` with the reviewer recipe fetched from workflows, and copies the command line and success rule.
+- Step images for `factory-v1`, built with Docker Bake on `agent-base:0.6.0`, tagged with the workflows version. The human developer pushes them with `make push-factory-images`.
+- Setup, work, handoff and post for all four agent steps.
+- A contract per agent step.
+- Branch previews next to production, with the commit in the template names ([workflows#82](https://github.com/flok-ai/workflows/issues/82)).
+- Evals run the work phase of a locally built reviewer image ([evals ADR-003](https://github.com/flok-ai/evals/blob/main/docs/decisions/003-test-step-images.md)).
 
-Not built yet: step images, `<step>-entrypoint`, the contract, and moving setup and handoff out of the planner, coder and coder-fix recipes.
+Not built: evals for the other steps, images built and pushed by CI.
+
+`poc` is frozen on `agent-base`, with recipes and scripts in ConfigMaps.
 
 ## Alternatives considered
 
@@ -127,17 +129,16 @@ Not built yet: step images, `<step>-entrypoint`, the contract, and moving setup 
 | Trade-off | Notes |
 |---|---|
 | A recipe change needs an image build | Local builds keep trials fast. |
-| workflows needs an image build pipeline and registry push | A new place in the supply chain. Pushes follow the existing release boundary: the human developer approves registry pushes. |
+| workflows needs an image build and registry push | A new place in the supply chain. Pushes follow the existing release boundary: the human developer pushes. |
 | More images to keep | A base image fix means rebuilding every step image. |
-| Recipes must be refactored | Setup and handoff move out of the planner, coder and coder-fix recipes. |
+| Work doesn't push as it goes | A step that times out leaves no commits on GitHub. |
 | Recipes stay readable on GitHub | Per-step images remove the local shortcut, not access. |
 
 ## Open
 
-- The contract's layout and detail, and where the per-step Dockerfiles live: left to the workflows repository.
-- Several versions of a workflow on the cluster at once: deferred. A template suffixed with the commit SHA is the sketch; clean-up is [workflows#75](https://github.com/flok-ai/workflows/issues/75).
-- How the image build pipeline and retention work.
+- How images are built and pushed from CI, and how long they are kept.
 
 ## Verification
 
-- The reviewer runs as a step image on the cluster, and the evals repository runs the work phase of the same image tag, without copying the command line or the success rule.
+- 2026-12-30: evals ran the work phase of a locally built reviewer step image ([evals ADR-003](https://github.com/flok-ai/evals/blob/main/docs/decisions/003-test-step-images.md)).
+- Not recorded: a cluster run on step images, and an eval of the same image tag as production.
