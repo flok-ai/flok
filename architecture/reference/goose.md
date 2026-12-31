@@ -99,7 +99,7 @@ curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download
 
 ### goose provider config
 
-No `~/.config/goose/config.yaml` in the image, no `goose configure`, no interactive prompts ([ADR-010](../decisions/010-agent-images.md)). The workflow template sets `GOOSE_PROVIDER` and `GOOSE_MODEL` for each step.
+No `~/.config/goose/config.yaml` in the image, no `goose configure`, no interactive prompts. The base image sets the provider and mode as environment variables; the workflow sets `GOOSE_MODEL` for each step, and each step image carries its recipe ([ADR-010](../decisions/010-agent-images.md)).
 
 The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-access.md)). For the POC that is Vercel AI Gateway.
 
@@ -122,6 +122,7 @@ The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-acc
 
 | Date | Decision | Notes |
 |---|---|---|
+| 2026-12-30 | Config | Provider defaults baked into agent-base, recipes into step images. The model still comes from the workflow. [ADR-010](../decisions/010-agent-images.md) |
 | 2026-10-22 | Config | Not baked. Env vars from the workflow select provider and model; recipes are mounted. Replaces the 2026-10-19 decision. [ADR-010](../decisions/010-agent-images.md) |
 | 2026-10-21 | Invocation | `goose run --recipe` per agent step. ACP available but not needed. [ADR-007](../decisions/007-harness.md) |
 | 2026-10-21 | AuthN (cloud) | API keys via an AI gateway, vendor-agnostic. [ADR-006](../decisions/006-models-and-llm-access.md) |

@@ -20,7 +20,7 @@ Per loop, only the cap value and the definition of "green" change. Checkable gat
 
 ## Example WorkflowTemplate
 
-Simplified: a coding loop with a review round bounded by an attempt limit. One pod per step, one image per role ([ADR-010](./decisions/010-agent-images.md)).
+Simplified: a coding loop with a review round bounded by an attempt limit. One pod per step, one image per step ([ADR-010](./decisions/010-agent-images.md)).
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1

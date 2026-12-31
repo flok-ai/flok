@@ -54,7 +54,7 @@ Each component is built, versioned and deployed on its own.
 #### Current priorities
 
 - **Next:** measured quality: an eval set and a scorecard. Being planned.
-- **Later:** webhook trigger, review loops beyond one fix round, role images with skills baked in.
+- **Later:** webhook trigger, review loops beyond one fix round, skills baked into the step images.
 
 ### Example workflow run
 
