@@ -92,7 +92,7 @@ As above. The step contract may grow machine checks where something breaks.
 
 Built:
 
-- Step images for `factory-v1`, built with Docker Bake on `agent-base:0.6.0`, tagged with the workflows version. The human developer pushes them with `make push-factory-images`.
+- Step images for `factory-v1`, built with Docker Bake on `agent-base:0.6.0`, tagged with the workflows version. The human developer pushes them.
 - Setup, work, handoff and post for all four agent steps.
 - A contract per agent step.
 - Branch previews next to production, with the commit in the template names ([workflows#82](https://github.com/flok-ai/workflows/issues/82)).
