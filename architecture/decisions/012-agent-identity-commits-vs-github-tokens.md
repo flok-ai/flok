@@ -61,7 +61,7 @@ Decided 2026-12-15. Two trusted steps need read access to GitHub for work that i
 - **Read-only, no write permissions.** Neither role can push, comment or open a pull request.
 - **Each pod needs the `flok-ai.com/repo` annotation,** set from the run's `repository` parameter as for agent pods. The broker still rejects any repository outside its allowlist.
 - **The foreman no longer talks only to platform services.** [ADR-017](./017-serviceaccount-caller-authentication.md) and [ADR-003](./003-platform-services-vs-agent-pods.md) still hold: the foreman is the only role that creates runs, and agent pods never do.
-- **Status:** the roles are in [github-broker#49](https://github.com/flok-ai/github-broker/issues/49). The workflows that call them are not built. Update the [token broker](../reference/token-broker.md) and [credential flow](../reference/credential-flow.md) references when they are.
+- **Status:** built (2026-12-17). The foreman and the run reporter read the issue and pull request through these roles. The branch check has not moved to the foreman yet; the planner step's setup still does it ([workflows#56](https://github.com/flok-ai/workflows/issues/56)).
 
 ### Target design
 

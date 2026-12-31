@@ -103,7 +103,7 @@ No `~/.config/goose/config.yaml` in the image, no `goose configure`, no interact
 
 The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-access.md)). For the POC that is Vercel AI Gateway.
 
-- Provider slug is `vercel_ai_gateway` — not guessable, comes from the [declarative JSON](https://goose-docs.ai/docs/guides/providers/#vercel-ai-gateway).
+- Provider slug is `vercel_ai_gateway_cached`, a [custom provider](https://github.com/flok-ai/agent-images/tree/main/providers) baked into `agent-base` that turns on prompt caching ([ADR-006](../decisions/006-models-and-llm-access.md)). The built-in slug, `vercel_ai_gateway`, comes from goose's [declarative JSON](https://goose-docs.ai/docs/guides/providers/#vercel-ai-gateway).
 - Model strings are `creator/model-name`.
 - API key via env: `AI_GATEWAY_API_KEY`. In the cluster the key is mounted as a file from Key Vault and the image entrypoint exports it. Target: goose reads the file directly ([ADR-006](../decisions/006-models-and-llm-access.md)).
 - Environment-only routing, without a config file, is verified offline by the [agent-images](https://github.com/flok-ai/agent-images) checks.
@@ -114,7 +114,7 @@ The provider is an **AI gateway** ([ADR-006](../decisions/006-models-and-llm-acc
 
 ### Driving it from a controller
 
-**Each agent step runs `goose run --recipe`** with per-task `--params` — one process per pod, no client. Recipes replaced `--text` in the spikes ([goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep)).
+**Each agent step runs `goose run --recipe`** in its work phase, with a turn cap — one process per pod, no client. The recipe is baked into the step image and reads its inputs from files in `/workspace` ([ADR-021](../decisions/021-step-composition.md)). Recipes replaced `--text` in the spikes ([goose-k8s-prep](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-k8s-prep)).
 
 `goose acp` + an ACP client is the alternative when a controller needs streaming progress, permission prompts, or mid-task intervention. Proven working: [`spikes/goose-acp-spawn/`](https://github.com/flok-ai/flok/tree/b16299616359b00fe1ac51abae835d25fad05008/spikes/goose-acp-spawn).
 

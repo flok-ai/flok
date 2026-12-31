@@ -37,7 +37,7 @@ Partly built. Since 2026-11-29 the reviewer writes a verdict, and `changes_reque
 
 Cost is bounded by `activeDeadlineSeconds` per step and per workflow, and, until 2026-11-29, by HMAC step tokens that expired 15 minutes after run creation. Since [ADR-017](./017-serviceaccount-caller-authentication.md) pod tokens refresh, so the deadlines are the only time-based cap.
 
-Each step reports its exit code; a failed precondition (exit 78) and the time limit (exit 143) are recorded as failure causes, so a system failure is not counted as an agent failure.
+Each step reports its exit code; a failed precondition (exit 78), a temporary GitHub outage (exit 75) and the time limit (exit 143) are recorded as failure causes, so a system failure is not counted as an agent failure.
 
 Verified: `goose run` exits 0 even when the model call fails. Each step therefore fails unless its outcome exists (an uploaded plan, an opened PR), consistent with "exit code 0 is not a success signal".
 

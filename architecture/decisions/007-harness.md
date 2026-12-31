@@ -39,7 +39,7 @@
 
 **The harness tax:** the measured finding behind the name — the same model reaches similar success at up to 5× the cost depending on harness. Claude Code's initial context is over 10× Pi's. [^harnesstax]
 
-**Commits:** the agent commits itself, in small atomic commits. goose does not commit unless told to, so the recipe must say so. Today the [coder recipe](https://github.com/flok-ai/workflows/blob/main/recipes/coder.yaml) asks for signed commits of coherent changes — not yet for small atomic commits.
+**Commits:** the agent commits itself, in small atomic commits. goose does not commit unless told to, so the recipe must say so. Today the [coder recipe](https://github.com/flok-ai/workflows/blob/main/steps/coder/recipe.yaml) asks for signed commits of coherent changes — not yet for small atomic commits.
 
 ### Target design
 

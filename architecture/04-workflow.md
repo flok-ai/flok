@@ -95,4 +95,4 @@ Known and deferred.
 - **Trigger filtering.** Firing on every `issue_comment` means the agent's own PR comment triggers another run. Needs an explicit opt-in — magic comment or label — in the workflow service.
 - **Branch collisions.** Branches are named `agent/<issue>-<short-name>`. A branch left over from an earlier run stops the next run at its precondition check instead of being overwritten; concurrent runs on the same issue are not handled.
 - **Prompt injection.** Issue text goes straight into the agent's prompt. On a public repo that is untrusted input — limited by the pod's downscoped, short-lived token and the [repo configuration](./reference/github-configuration.md), not removed.
-- **Runaway cost.** Bounded by the iteration cap and `activeDeadlineSeconds`.
+- **Runaway cost.** Bounded by the iteration cap, turn caps, `activeDeadlineSeconds` and the budget cap on the AI gateway key.

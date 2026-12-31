@@ -138,13 +138,14 @@ One per agent pod, created on its first call ([ADR-017](../decisions/017-service
 |---|---|---|
 | `precondition_failed` | Exit code 78 | System |
 | `timed_out` | Exit code 143, from a step or workflow deadline | Unclear; counts as agent for now |
+| `upstream_unavailable` | Exit code 75, a temporary GitHub outage in setup or handoff | System |
 | `credits_exhausted` | Stop signal | System |
 | `auth_failed` | Stop signal | System |
 | `turn_limit_reached` | Stop signal | Agent |
 | `context_exceeded` | Stop signal | Agent |
 | `unclassified` | Any other non-zero exit code | Unknown |
 
-Exit codes 78 and 143 take precedence over a stop signal. Contract: the [platform-services API docs](https://github.com/flok-ai/platform-services/blob/main/docs/api/README.md#step-report).
+Exit codes 75, 78 and 143 take precedence over a stop signal. Contract: the [platform-services API docs](https://github.com/flok-ai/platform-services/blob/main/docs/api/README.md#step-report).
 
 ## Artifacts
 
