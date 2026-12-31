@@ -83,7 +83,7 @@ Added 2026-12-31. "Untrusted" describes what runs in an agent pod, not a reason 
 
 - The disposable pod and its per-role credentials are the boundary. Agents run code, including code they wrote, in their own pod.
 - A risk is judged by what it lets a run reach beyond that boundary.
-- **Why:** what a pod holds is already limited, for example to a one-repository token that expires and a budget-capped gateway key. Separating a pod from its own credentials adds steps and leaves the agent less able to check its work.
+- **Why:** what a pod holds is already limited, for example to a one-repository token that expires and a budget-capped gateway key. The isolation is there so agents can run unattended and do better work: run code, try things, prove out an approach. Separating a pod from its own credentials adds steps and takes that away.
 - **Accepted:** code in a pod can use what the pod holds, and with no egress firewall ([ADR-002](./002-isolation-levels.md)) can send it elsewhere.
 
 Summary: [principles](../00-principles.md).

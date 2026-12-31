@@ -2,7 +2,7 @@
 
 How the platform works — unsupervised coding agents taking a scoped issue to a reviewed pull request. Read in order:
 
-0. [Principles](./00-principles.md) — security first, at the boundary: what a pod holds and what follows from it
+0. [Principles](./00-principles.md) — isolation gives agents freedom: the boundary, what a pod holds and what follows from it
 1. [Use case](./01-use-case.md) — agents read beyond the repo, dev containers don't scale, pair locally and delegate to the cloud. Isolation levels.
 2. [Architecture](./02-architecture.md) — Kubernetes architecture, workflow sequence, short-lived credentials, runs on any cloud, design decisions
 3. [Requirements](./03-requirements.md) — features of an AI-native SDLC platform, challenge → solution

@@ -1,6 +1,9 @@
-# 00 · Principles — security first, at the boundary
+# 00 · Principles — isolation gives agents freedom
 
-flok is security first. The boundary is designed once, in the platform, so agents can work freely inside it.
+Isolation is what lets agents tackle hard problems. flok limits what a run can reach, so that inside those limits agents have the permissions and freedom to just work. The limits are not there for their own sake. They buy two things:
+
+- **Unattended runs.** Agents don't stop for approvals on commands and tool calls.
+- **Higher-quality results.** Agents can try things, run code and prove out an approach before they implement it.
 
 This page covers agent pods in the cloud. For the laptop tier, see [isolation levels](./01-use-case.md#isolation-levels).
 
@@ -30,6 +33,7 @@ Scopes and lifetimes in detail: [credential flow](./reference/credential-flow.md
 ## What follows
 
 - Agents run code, including code they wrote, in their own pod.
+- Agents spike or prototype in their own pod when it helps them solve the task.
 - A risk is judged by what it lets a run reach beyond the boundary.
 - Isolation inside the boundary, to hide a pod's credentials from its own agent, is not added.
 
