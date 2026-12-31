@@ -77,6 +77,17 @@ Built for the initial release (2026-11-11). See the [credential flow](../referen
 - Long-lived secrets by workload identity and CSI, one secret-scoped grant each: planner and reviewer read the AI gateway key; coder also the GPG key.
 - GitHub tokens per pod from the [token broker](../reference/token-broker.md) (2026-11-20), replacing the temporary shared PAT.
 
+### The pod is the boundary
+
+Added 2026-12-31. "Untrusted" describes what runs in an agent pod, not a reason to isolate further inside it.
+
+- The disposable pod and its per-role credentials are the boundary. Agents run code, including code they wrote, in their own pod.
+- A risk is judged by what it lets a run reach beyond that boundary.
+- **Why:** what a pod holds is already limited, for example to a one-repository token that expires and a budget-capped gateway key. Separating a pod from its own credentials adds steps and leaves the agent less able to check its work.
+- **Accepted:** code in a pod can use what the pod holds, and with no egress firewall ([ADR-002](./002-isolation-levels.md)) can send it elsewhere.
+
+Summary: [principles](../00-principles.md).
+
 ## Alternatives considered
 
 | Option | Why not |
@@ -102,6 +113,7 @@ Built for the initial release (2026-11-11). See the [credential flow](../referen
 
 | Date | Clarification | Reasoning |
 |---|---|---|
+| 2026-12-31 | The pod and its per-role credentials are the boundary; no further isolation inside it to hide a pod's own credentials | Agents kept proposing extra containers and steps for that. [The pod is the boundary](#the-pod-is-the-boundary). |
 | 2026-12-17 | `foreman` and `run-reporter` read the AI gateway key through their own workload identities | One TL;DR call each, no tools, length-capped output. Same secret-scoped pattern as the agent roles ([Workload identity for long-lived secrets](#workload-identity-for-long-lived-secrets)). |
 | 2026-12-15 | Trusted workflow steps (`foreman`, `run-reporter`) get read-only GitHub tokens from the broker | The trust split is unchanged: they run only flok's own code, and the foreman is still the only role that creates runs. [ADR-012](./012-agent-identity-commits-vs-github-tokens.md#trusted-workflow-steps-read-github-through-the-broker). |
 | 2026-11-29 | Agent → platform services: ServiceAccount tokens replace HMAC step tokens | [ADR-017](./017-serviceaccount-caller-authentication.md): no credential reuse between pods, one step record per pod; `foreman` no longer delivers per-run Secrets. Planner and coder no longer hold a PAT (broker since 2026-11-20). |

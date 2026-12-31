@@ -10,6 +10,7 @@
 
 ## Reading order
 
+- Start with the [principles](./architecture/00-principles.md): what the security boundary is.
 - Read the [architecture index](./architecture/README.md), then the [ADR index](./architecture/decisions/README.md), then the design docs and ADRs relevant to the prompt.
 
 ## Shared instructions
