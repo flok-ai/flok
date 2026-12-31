@@ -35,7 +35,7 @@ Sections:
 | [015](./015-sas-signing-and-local-identity.md) | SAS signing — user delegation keys, service principal for local development | Accepted |
 | [016](./016-hmac-caller-authentication.md) | Caller authentication — HMAC tokens for the first release, ServiceAccount deferred | Superseded by 017 (2026-11-29) |
 | [017](./017-serviceaccount-caller-authentication.md) | Caller authentication — ServiceAccount tokens, one step record per pod | Accepted — built |
-| [018](./018-human-sign-in-to-the-run-viewer.md) | Human sign-in to the run viewer — authentication with GitHub, flok's own accounts and session | Accepted — not built |
+| [018](./018-human-sign-in-to-the-run-viewer.md) | Human sign-in to the run viewer — authentication with GitHub, flok's own accounts and session | Accepted — built |
 | [019](./019-run-provenance.md) | Run provenance — workflows version, turn caps and agent image recorded per run and step | Accepted — built |
 | [020](./020-task-size-estimates.md) | Task size — estimated minutes of an experienced engineer, bucketed in code | Accepted — built |
 | [021](./021-step-composition.md) | Step composition — toolchain in agent-images, steps in workflows, phases inside a step | Accepted — built; reviewer evals |

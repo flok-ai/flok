@@ -38,7 +38,7 @@ Partly built (2026-11-10), as one app: [platform services](https://github.com/fl
 
 - **Artifact service:** runs, steps and artifact metadata in PostgreSQL; bytes in Blob Storage through per-blob user delegation SAS ([ADR-015](./015-sas-signing-and-local-identity.md)). The planner writes `plan`; coder and reviewer read it. Every agent step uploads its own `transcript` (since 2026-11-30).
 - **Workflow service:** run creation (`POST /api/runs`) by the trusted `foreman` step. Since 2026-11-30, each step reports its timing, exit code, token usage and cost, and uploads its transcript as an artifact; an Argo exit handler reports the run's status, duration, PR URL and failures. Retries and the webhook are not built.
-- Argo keeps no archive, no artifact repository and no database. Its storage account (`aisdlc{suffix}argo`) and the two Argo workload identities (`argo-workflow-controller-mi`, `argo-server-mi`) are unused and are removed in [infrastructure#70](https://github.com/flok-ai/infrastructure/issues/70).
+- Argo keeps no archive, no artifact repository and no database. Its storage account (`aisdlc{suffix}argo`) and the two Argo workload identities (`argo-workflow-controller-mi`, `argo-server-mi`) were unused and were removed in [infrastructure#70](https://github.com/flok-ai/infrastructure/issues/70).
 
 ## Alternatives considered
 

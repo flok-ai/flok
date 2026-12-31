@@ -1,6 +1,6 @@
 # ADR-018: Human sign-in to the run viewer — authentication with GitHub, flok's own accounts and session
 
-- **Status:** Accepted — not built ([platform-services#58](https://github.com/flok-ai/platform-services/issues/58), [infrastructure#47](https://github.com/flok-ai/infrastructure/issues/47))
+- **Status:** Accepted — built ([platform-services#58](https://github.com/flok-ai/platform-services/issues/58), [infrastructure#47](https://github.com/flok-ai/infrastructure/issues/47))
 - **Date:** 2026-12-04
 - **Context:** How a human signs in to the run viewer in platform services, and why that uses a different GitHub app from the agents. **Authentication only.** Authorization (what a signed-in user may see or do) is out of scope.
 
@@ -74,7 +74,7 @@
 
 ## Verification
 
-None yet: not built.
+Built: both issues were closed on 2026-12-04 and 2026-12-05, and the run viewer behind GitHub sign-in was part of the 2026-12-08 milestone ([flok#35](https://github.com/flok-ai/flok/issues/35)). No step-by-step verification is recorded here.
 
 ## Sources
 

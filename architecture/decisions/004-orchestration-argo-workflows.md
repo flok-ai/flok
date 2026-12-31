@@ -33,6 +33,7 @@ As above, on AKS.
 Built for the initial release (2026-11-11): Argo Workflows 4.1.6 on AKS, one pod per step. The human starts a run with `argo submit`; the [`initial-release` template](https://github.com/flok-ai/workflows) runs `foreman → planner → coder`, and the coder opens a signed PR.
 
 - **Since 2026-11-29:** a reviewer step posts a comment review with a verdict. On `changes_requested`, one `coder-fix` step runs, with no second review. An exit handler reports the run outcome (since 2026-11-30).
+- **Since 2026-12-30:** each step runs its own image, and the `factory-v1` workflow calls each step template through `templateRef` ([ADR-021](./021-step-composition.md)). The first workflow is now `poc`, frozen.
 - **Not built:** review loops beyond one fix round, and the webhook trigger through the workflow service.
 
 ## Alternatives considered

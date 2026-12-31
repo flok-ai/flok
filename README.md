@@ -25,7 +25,7 @@ Each component is built, versioned and deployed on its own.
 | [github-broker](https://github.com/flok-ai/github-broker) | Just-in-time GitHub tokens, scoped to an agent's role and one repository |
 | [infrastructure](https://github.com/flok-ai/infrastructure) | Terraform for Azure: AKS, workload identities, Key Vault, storage, PostgreSQL |
 | [platform-services](https://github.com/flok-ai/platform-services) | Runs, pod authentication with ServiceAccount tokens, and the artifact API |
-| [workflows](https://github.com/flok-ai/workflows) | Argo workflow templates and agent recipes |
+| [workflows](https://github.com/flok-ai/workflows) | Argo workflows, and one image per step with its recipe and scripts |
 
 > [!IMPORTANT]
 > This is _not_ a reference architecture. It's a portfolio piece and proof of concept I'm building out in public to share my learnings – and to put my money where my mouth is. Although a POC, I'm still applying 10+ years of cloud engineering experience to set up enough guardrails and enforced security boundaries that I will let agents work unsupervised for me.
@@ -34,15 +34,15 @@ Each component is built, versioned and deployed on its own.
 
 ## Project Status
 
-- **Design** — [ADR-001 – 018](./architecture/decisions/) accepted
+- **Design** — [principles](./architecture/00-principles.md) and [ADR-001 – 021](./architecture/decisions/) accepted
 - **Dev container agent** — working: own GitHub account, GPG-signed commits, unattended runs after a confirmed read-back ([ADR-001](./architecture/decisions/001-dev-container-agent-identity.md))
 - **goose in a container** — working with `docker run`: issue in, PR out
 - **Cloud platform on AKS** — [cluster deployed](https://github.com/flok-ai/infrastructure), Argo Workflows installed, agent secrets from Key Vault through workload identity
 - **Platform services** — [deployed in the cluster](https://github.com/flok-ai/platform-services): create a run, pod authentication with ServiceAccount tokens (one credential per pod), artifact API with SAS URLs, Entra authentication to PostgreSQL
-- **Workflow** — [`foreman → planner → coder → reviewer`](https://github.com/flok-ai/workflows) runs end to end with `argo submit` (or `make submit-workflow`): issue in, signed and reviewed PR out. If the reviewer requests changes, one `coder-fix` round runs.
+- **Workflow** — [`foreman → planner → coder → reviewer`](https://github.com/flok-ai/workflows) runs end to end with `argo submit`: issue in, signed and reviewed PR out. If the reviewer requests changes, one `coder-fix` round runs. Each step runs its own image, and a branch can be previewed next to production.
 - **Run data** — each step reports its timing, token usage, cost and transcript to platform services; an exit handler reports the run's status, duration, PR and failures.
 - **Run viewer** — a read-only view of runs, steps, transcripts and cost in platform services, with GitHub sign-in ([ADR-018](./architecture/decisions/018-human-sign-in-to-the-run-viewer.md)). Reached with `kubectl port-forward` for now.
-- **Evals** — first eval run by hand (2026-12-02): one task on a frozen copy of a real repository, graded by hidden tests.
+- **Evals** — first end-to-end eval run by hand (2026-12-02): one task on a frozen copy of a real repository, graded by hidden tests. Step evals for the reviewer run its step image on frozen inputs.
 - **GitHub token broker** — [in use by the workflow](https://github.com/flok-ai/github-broker): each agent pod gets a just-in-time GitHub token scoped to its role and one repository. PRs are opened by the GitHub App; commits stay signed by the agent. No shared GitHub token is in use.
 
 ### Milestones
@@ -53,18 +53,14 @@ Each component is built, versioned and deployed on its own.
 
 #### Current priorities
 
-- **Next:** measured quality: an eval set and a scorecard. Being planned.
+- **Now:** measured quality: evals and a scorecard ([milestone 3](https://github.com/flok-ai/flok/issues/58)).
 - **Later:** webhook trigger, review loops beyond one fix round, skills baked into the step images.
 
 ### Example workflow run
 
-To save cost, the Kubernetes cluster doesn't run full time, so a webhook trigger isn't practical yet. Runs are submitted by hand instead:
+To save cost, the Kubernetes cluster doesn't run full time, so a webhook trigger isn't practical yet. Runs are submitted by hand instead.
 
-```bash
-make submit-workflow ACR=aisdlctb1fcr.azurecr.io REPOSITORY=julie-ng/flok-eval-target ISSUE=1
-```
-
-About three minutes later, the agents have planned, implemented and reviewed the change, and the pull request is open: [flok-eval-target#2](https://github.com/julie-ng/flok-eval-target/pull/2), including the reviewer's comment. Argo shows the run like this:
+This is Argo's output for a run on 2026-12-04, when the workflow was still called `initial-release` and steps had no images of their own: issue [flok-ai/infrastructure#47](https://github.com/flok-ai/infrastructure/issues/47) to [pull request #65](https://github.com/flok-ai/infrastructure/pull/65).
 
 ```text
 Name:                initial-release-bf6qb
@@ -108,6 +104,17 @@ The reviewer approved, so the `coder-fix` step was skipped. After the last step,
 The workflow itself is still early and bare-bones. So far, the work has gone into the foundations: security first, cloud-native and built to scale.
 
 ## What's New?
+
+### 2026-12-31
+
+**Changed**
+
+- **One image per step.** Recipes and scripts are baked into each step image, and only the work phase runs the agent, so an eval can run exactly what production runs ([ADR-021](./architecture/decisions/021-step-composition.md)).
+- **Principles written down.** The disposable pod and its per-role credentials are the boundary; inside it, agents run code freely ([principles](./architecture/00-principles.md)).
+
+**Added**
+
+- **Branch previews.** A branch's workflow deploys next to production.
 
 ### 2026-12-08
 
