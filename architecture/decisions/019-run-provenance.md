@@ -78,8 +78,8 @@ flowchart LR
 - **ACR tags, not release names.** ACR tags drop the release's `v`: release `v0.6.0` is `agent-base:0.6.0`.
 - **The workflows version identifies the image.** The step image tag is the workflows version. The declared image no longer names agent-base; that comes from `docker-bake.hcl` at that commit.
 - **Never visible to flok users.** The image an agent pod runs is a security boundary and belongs to the platform operator. Target repositories and their `.flok/` configuration ([flok#39](https://github.com/flok-ai/flok/issues/39)) can't set it.
-- **Tag in the template, no digest.** A tag identifies one build only if the registry keeps it immutable (see the [decision log](#decision-log)).
-- **Declared and observed.** The pod spec says which image was meant; the pod status says which image ran. Platform services read both from the live pod. If a tag was moved, the observed image ID shows it.
+- **Tag in the template, no digest.** ACR tags are immutable by design, so a tag identifies one build. Release tags are locked with `make lock-releases` in [flok-ai/infrastructure](https://github.com/flok-ai/infrastructure), run by hand for now.
+- **Declared and observed.** The pod spec says which image was meant; the pod status says which image ran. Platform services read both from the live pod. The observed image ID is the check.
 - **Recorded per step,** next to the model.
 
 ### Target design
@@ -130,7 +130,7 @@ Verified on 2026-12-09 with one run capped at 2 planner turns: the run viewer sh
 
 | Date | Decision | Reasoning |
 |---|---|---|
-| 2026-12-29 | **Digest pinning loosened, not removed.** Templates reference images by ACR tag only. `make resolve-versions` and its digest stamp are gone ([workflows PR #73](https://github.com/flok-ai/workflows/pull/73)). | An immutable tag identifies one image. The workflows repository treats ACR tags as immutable; nothing in the infrastructure code enforces that, and it was not enabled when checked on 2026-12-29. Digest pinning can come back if needed; the observed image ID shows a tag that changed. |
+| 2026-12-29 | **Digest pinning loosened, not removed.** Templates reference images by ACR tag only. `make resolve-versions` and its digest stamp are gone ([workflows PR #73](https://github.com/flok-ai/workflows/pull/73)). | ACR tags are immutable by design, so a tag identifies one image. Locking is not automated yet, because GitHub scheduled workflows can start many hours late. Digest pinning can come back if needed. |
 | 2026-12-29 | **Image pinned per workflow, not per step.** `AGENT_BASE_IMAGE` replaced `agent-images.versions.yaml` ([workflows PR #73](https://github.com/flok-ai/workflows/pull/73)). Replaced for factory-v1 the next day. | Every step ran the same image. |
 | 2026-12-29 | **Declared image read from the pod spec.** Platform services read the `main` container's image instead of the `flok-ai.com/agent-image` annotation ([platform-services#129](https://github.com/flok-ai/platform-services/issues/129)). Only `poc` and the smoke test still write the annotation. | Kubernetes already holds the value next to the observed image ID, so the annotation was a copy that could disagree. |
 | 2026-12-30 | **One step image per agent step, tagged with the workflows version** ([workflows#76](https://github.com/flok-ai/workflows/pull/76), [#80](https://github.com/flok-ai/workflows/pull/80)). The agent-base tag moved to `docker-bake.hcl`; `poc` still runs agent-base directly. | Recipes and scripts are baked in, so one tag identifies everything a step runs ([ADR-021](./021-step-composition.md)). |
