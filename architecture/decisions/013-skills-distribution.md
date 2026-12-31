@@ -36,11 +36,11 @@ Constraints for any option:
 
 ### MVP / POC scope
 
-**Bake skills into the image, one image per role** — option A below. Role images inherit from a shared base and differ only in which skills are copied in ([ADR-010](./010-agent-images.md)). Confirm-first skills are not shipped in images for unattended runs.
+**Bake skills into the image, one image per step** — option A below. Step images build from a shared base and get their skills copied in ([ADR-010](./010-agent-images.md)). Confirm-first skills are not shipped in images for unattended runs.
 
 Not a recommendation for other platforms; it is the simplest option that is reproducible and has no runtime dependency.
 
-Not built yet: every role runs the same `agent-base` image without skills ([ADR-010](./010-agent-images.md)).
+Not built yet: step images are built without skills ([ADR-010](./010-agent-images.md)).
 
 ## Alternatives considered
 
