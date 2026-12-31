@@ -29,9 +29,9 @@ The cloud provider is the infrastructure provider, covered by its own model abov
 
 ## Accepted risk
 
-Code running in an agent pod, including code an agent wrote, can use that pod's credentials during the run. flok accepts this risk as the platform provider:
+Code running in an agent pod, including code an agent wrote, can use that pod's credentials during the run. flok accepts this risk as the platform provider. What this means and why it is designed this way: [principles](../00-principles.md).
 
-- **flok limits the scope:** the pod is thrown away after its step, and its credentials cover one role and one repository.
+- **flok limits the scope:** the pod is thrown away after its step, and its GitHub token covers one role and one repository. What each credential reaches: [what a pod holds](../00-principles.md#what-a-pod-holds).
 - **The operator and developer decide what is reachable:** they choose which credentials and infrastructure a pod gets.
 
 ## Current setup

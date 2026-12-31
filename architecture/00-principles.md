@@ -39,11 +39,8 @@ Scopes and lifetimes in detail: [credential flow](./reference/credential-flow.md
 
 ## Shared responsibility
 
-- **flok** provides the isolation and the credential mechanism.
-- **The user** decides which credentials and infrastructure a pod can reach. flok accepts that code in a pod can use what the pod holds.
+flok provides the isolation and the credential mechanism. The operator and the developer decide what a pod can reach. Egress control is the operator's decision: without it, as in the current setup ([ADR-002](./decisions/002-isolation-levels.md)), code in a pod can send data anywhere.
 
-## Known gap
-
-There is no egress firewall yet ([ADR-002](./decisions/002-isolation-levels.md)), so code in a pod can send data anywhere.
+Roles and who owns which layer: [shared responsibility](./reference/shared-responsibility.md).
 
 Decision: [ADR-003](./decisions/003-platform-services-vs-agent-pods.md#the-pod-is-the-boundary).
