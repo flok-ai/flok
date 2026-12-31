@@ -21,6 +21,36 @@ Before 2026-12-30:
 > [!IMPORTANT]
 > **agent-images holds the toolchain. workflows holds everything a step does and builds one image per step. Inside a step, setup, work, handoff and post are separate phases, and only work runs the agent. Evals run the work phase of the same image.**
 
+### Steps in a workflow
+
+A snapshot of the `factory-v1` and `poc` workflows as of 2026-12-31, kept here to show how steps fit together. It isn't updated with the workflows. For the current diagram, see the [factory-v1 README](https://github.com/flok-ai/workflows/blob/main/workflows/factory-v1/README.md).
+
+```mermaid
+agentflow TB
+  flow foreman["<strong>foreman</strong>"]
+    summarize_issue["Summarize the issue"]@{ shape: tool }
+    register["Register the run"]@{ shape: task }
+    summarize_issue --> register
+  end
+  flow agents["Agent steps"]
+    planner["<strong>planner</strong>"]@{ shape: task }
+    coder["<strong>coder</strong>"]@{ shape: task }
+    reviewer["<strong>reviewer</strong>"]@{ shape: task }
+    verdict["Verdict?"]@{ shape: decision }
+    fix["<strong>coder-fix</strong>"]@{ shape: task }
+    planner --> coder --> reviewer --> verdict
+    verdict -- changes_requested --> fix
+  end
+  flow reporter["<strong>run-reporter</strong> (onExit)"]
+    summarize_pr["Summarize the PR"]@{ shape: tool }
+    report["Report the run"]@{ shape: task }
+    summarize_pr --> report
+  end
+  register --> planner
+  verdict -- approve --> summarize_pr
+  fix --> summarize_pr
+```
+
 ### Vocabulary
 
 **Workflow > step > phase.** A step is one unit of a workflow, in its own pod. An **agent step** (planner, coder, reviewer, coder-fix) runs a model; foreman and run-reporter don't. A phase is a stretch of work inside an agent step. Full list: [workflows vocabulary](https://github.com/flok-ai/workflows/blob/main/docs/vocabulary.md).
