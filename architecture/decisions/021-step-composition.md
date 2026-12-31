@@ -141,4 +141,5 @@ Not built: evals for the other steps, images built and pushed by CI.
 ## Verification
 
 - 2026-12-30: evals ran the work phase of a locally built reviewer step image ([evals ADR-003](https://github.com/flok-ai/evals/blob/main/docs/decisions/003-test-step-images.md)).
-- Not recorded: a cluster run on step images, and an eval of the same image tag as production.
+- 2026-12-31: the human developer confirmed several successful `factory-v1` runs on the cluster with step images, and that branch previews work.
+- Not done yet: an eval of the same image tag as production.
