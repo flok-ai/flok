@@ -8,7 +8,7 @@ A value is only as trustworthy as its source. Five kinds:
 
 | Source | Examples | Who can influence it |
 |---|---|---|
-| **Template** | workflow type, the `flok-ai.com/model` annotation | The human developer, who writes the WorkflowTemplate and deploys it with `make deploy-factory-v1` |
+| **Template** | workflow type, the `flok-ai.com/model` annotation | The human developer, who writes the WorkflowTemplate and deploys it |
 | **Submit parameter** | repository, issue, model per step, turn caps | The human developer at `argo submit` |
 | **Kubernetes** | Workflow UID, ServiceAccount, node ID, Argo status | The Argo controller, the kubelet and the API server. Platform services read them from the Kubernetes API; the pod can't change them. |
 | **Agent pod (self-reported)** | timing, exit code, token usage, stop signal, PR URL | The agent pod. `report-step.ts` runs in the same container as goose, so a misbehaving agent could alter these values. |
@@ -30,7 +30,7 @@ A value is only as trustworthy as its source. Five kinds:
 - Values the foreman sends (`step_models`, turn caps) are the run's configuration, passed on unchanged.
 
 > [!NOTE]
-> **Today the configuration comes from the human developer:** the template deployed with `make deploy-factory-v1`, and the parameters given to `make submit-workflow`. Once repositories declare their workflow in `.flok/` ([flok#39](https://github.com/flok-ai/flok/issues/39)), the parameters come from there.
+> **Today the configuration comes from the human developer:** the template they deploy, and the parameters they submit a run with. Once repositories declare their workflow in `.flok/` ([flok#39](https://github.com/flok-ai/flok/issues/39)), the parameters come from there.
 
 ### Self-reported values
 
@@ -42,8 +42,8 @@ A value is only as trustworthy as its source. Five kinds:
 ```mermaid
 flowchart LR
   subgraph human["👤 Human developer"]
-    apply["make deploy-factory-v1"]
-    submit["make submit-workflow<br/>repository, issue, models, turn caps"]
+    apply["deploy<br/>e.g. make deploy"]
+    submit["submit a run<br/>repository, issue, models, turn caps"]
   end
 
   subgraph k8s["☸️ Kubernetes"]

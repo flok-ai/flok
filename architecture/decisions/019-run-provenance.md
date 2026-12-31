@@ -32,8 +32,8 @@
 flowchart LR
   subgraph laptop["👤 Human developer's laptop"]
     git["workflows repo"]
-    images["make push-factory-images<br/>one image per step,<br/>tagged with the workflows version"]
-    deploy["make deploy-factory-v1<br/>render, stamp, check"]
+    images["build and push<br/>one image per step,<br/>tagged with the workflows version"]
+    deploy["deploy, e.g. make deploy<br/>render, stamp, check"]
   end
   acr[("ACR")]
   subgraph cluster["☸️ Cluster, namespace agents"]
@@ -45,12 +45,12 @@ flowchart LR
 
   git --> images --> acr
   git --> deploy -- "kubectl apply" --> template
-  submit["make submit-workflow"] -- "argo submit --from" --> workflow
+  submit["submit a run"] -- "argo submit --from" --> workflow
   template --> workflow --> foreman
   foreman -- "POST /api/runs" --> runs
 ```
 
-- **One version for the run and its images.** The workflows version is the tag of every step image and the foreman's `workflows-version` argument. `make workflows-version` prints it.
+- **One version for the run and its images.** The workflows version is the tag of every step image and the foreman's `workflows-version` argument.
 - **Stamped at render time.** A commit can't contain its own SHA, so the version is added to the rendered templates, not committed. factory-v1 does this in a generated Kustomize overlay; the frozen `poc` uses a `yq` script. A check fails the render if a foreman call or step image lacks the version.
 - **Literal arguments, not annotations or parameters.** A parameter can be overridden with `argo submit -p`. An annotation would need the foreman to resolve `{{workflow.annotations.flok-ai.com/…}}`, the pattern that failed in ADR-017.
 - **Only committed code is deployed.** The deploy and push targets refuse a dirty checkout, and production also requires `main` at the remote tip. A preview deploys a branch commit, with the commit in its template names and workflow type.
@@ -65,7 +65,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   release["agent-images<br/>release v0.6.0"] -- "CI push" --> base[("ACR<br/>agent-base:0.6.0")]
-  pin["workflows repo<br/>docker-bake.hcl: agent-base tag<br/>steps/&lt;step&gt;/: recipe, scripts, contract"] --> build["make push-factory-images"]
+  pin["workflows repo<br/>docker-bake.hcl: agent-base tag<br/>steps/&lt;step&gt;/: recipe, scripts, contract"] --> build["build and push"]
   base --> build
   build --> step[("ACR<br/>workflows/&lt;step&gt;:&lt;version&gt;")]
   step -- "pull by tag" --> pod["step pod"]
@@ -78,7 +78,7 @@ flowchart LR
 - **ACR tags, not release names.** ACR tags drop the release's `v`: release `v0.6.0` is `agent-base:0.6.0`.
 - **The workflows version identifies the image.** The step image tag is the workflows version. The declared image no longer names agent-base; that comes from `docker-bake.hcl` at that commit.
 - **Never visible to flok users.** The image an agent pod runs is a security boundary and belongs to the platform operator. Target repositories and their `.flok/` configuration ([flok#39](https://github.com/flok-ai/flok/issues/39)) can't set it.
-- **Tag in the template, no digest.** ACR tags are immutable by design, so a tag identifies one build. Release tags are locked with `make lock-releases` in [flok-ai/infrastructure](https://github.com/flok-ai/infrastructure), run by hand for now.
+- **Tag in the template, no digest.** ACR tags are immutable by design, so a tag identifies one build. Release tags are locked by hand for now, with tooling in [flok-ai/infrastructure](https://github.com/flok-ai/infrastructure).
 - **Declared and observed.** The pod spec says which image was meant; the pod status says which image ran. Platform services read both from the live pod. The observed image ID is the check.
 - **Recorded per step,** next to the model.
 
@@ -123,7 +123,7 @@ Verified on 2026-12-09 with one run capped at 2 planner turns: the run viewer sh
 | Trade-off | Notes |
 |---|---|
 | A new agent-base release needs a workflows PR and new step images | One-line bump, then one build and push. |
-| Null or placeholder for templates applied without the make targets | A plain `kubectl apply` of the unrendered files. Existing runs stay null. |
+| Null or placeholder for templates applied without the deploy tooling | A plain `kubectl apply` of the unrendered files. Existing runs stay null. |
 | The declared image is set by the template author | Same trust as the model annotation and the node ID ([ADR-017](./017-serviceaccount-caller-authentication.md#accepted-trade-offs)). The observed image ID is the check. |
 
 ## Decision log
